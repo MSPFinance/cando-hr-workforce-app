@@ -1475,22 +1475,55 @@ function parseCsvLine(line) {
 }
 
 function parseCsvText(text) {
-  const lines = String(text || "")
-    .replace(/^\uFEFF/, "")
-    .split(/\r?\n/)
-    .filter((line) => line.trim() !== "");
+  // Google Sheets CSV can include line breaks and commas inside quoted cells.
+  // Splitting on newlines first turns one person into malformed roster rows.
+  const input = String(text || "").replace(/^\uFEFF/, "");
+  const records = [];
+  let row = [];
+  let value = "";
+  let inQuotes = false;
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input[i];
+    const next = input[i + 1];
+    if (ch === '"' && inQuotes && next === '"') {
+      value += '"';
+      i += 1;
+    } else if (ch === '"') {
+      inQuotes = !inQuotes;
+    } else if (ch === "," && !inQuotes) {
+      row.push(value.trim());
+      value = "";
+    } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
+      if (ch === "\r" && next === "\n") i += 1;
+      row.push(value.trim());
+      if (row.some((cell) => cell !== "")) records.push(row);
+      row = [];
+      value = "";
+    } else {
+      value += ch;
+    }
+  }
+  if (inQuotes) {
+    console.warn("Workforce CSV has unclosed quoted fields; unsafe data ignored.");
+    return [];
+  }
+  row.push(value.trim());
+  if (row.some((cell) => cell !== "")) records.push(row);
+  if (!records.length) return [];
 
-  if (!lines.length) return [];
-
-  const headers = parseCsvLine(lines[0]).map(normalizeHeader);
-
-  return lines.slice(1).map((line) => {
-    const values = parseCsvLine(line);
-    return headers.reduce((row, header, index) => {
-      row[header] = values[index] ?? "";
-      return row;
-    }, {});
-  });
+  const headers = records[0].map(normalizeHeader);
+  return records.slice(1)
+    .filter((cells) => {
+      if (cells.length > headers.length) {
+        console.warn("Skipping misaligned workforce CSV row.");
+        return false;
+      }
+      return true;
+    })
+    .map((cells) => headers.reduce((result, header, index) => {
+      if (header) result[header] = cells[index] ?? "";
+      return result;
+    }, {}));
 }
 
 function firstValue(row, keys) {
@@ -1790,7 +1823,21 @@ async function fetchWorkforceSheetRows() {
       if (!text || text.toLowerCase().includes("html")) continue;
 
       const rows = parseCsvText(text);
-      const mappedRows = rows.map(mapWorkforceSyncRow).filter(Boolean);
+      const mappedRows = rows.map(mapWorkforceSyncRow).filter((row) => {
+        if (!row) return false;
+        // Never import a flattened comma-delimited spreadsheet row as one
+        // employee name / id; valid source records remain in the Sheet.
+        const name = String(row.fullName || "");
+        const id = String(row.employeeId || "");
+        const invalidName = name.length > 110 ||
+          name.split(",").length > 3 || /[\r\n]/.test(name);
+        const invalidId = id.length > 50 || /[,\r\n]/.test(id);
+        if (invalidName || invalidId) {
+          console.warn("Skipped malformed workforce identity row.");
+          return false;
+        }
+        return true;
+      });
       if (mappedRows.length) return await reconcileApprovedReportingLines(mappedRows);
     } catch (error) {
       console.warn(`Workforce sync sheet ${sheetName} failed:`, error?.message || error);
@@ -5494,6 +5541,13 @@ pto_balance:
   supabaseProfile.Employee_ID ||
   "",
 
+  // Identity data must come from the canonical Supabase employee profile.
+  // This prevents corrupted CSV display names from breaking Payroll filters.
+  full_name:
+    supabaseProfile.full_name ||
+    supabaseProfile.employee_name ||
+    base.full_name,
+
   email:
     supabaseProfile.email ||
     supabaseProfile.employee_email ||
@@ -7505,6 +7559,8 @@ const [
   payrollLogsLoading,
   setPayrollLogsLoading,
 ] = useState(false);
+const [payrollLogsError, setPayrollLogsError] = useState("");
+const [payrollLoadRetry, setPayrollLoadRetry] = useState(0);
 
 const [
   payrollDetailEmployeeId,
@@ -11662,148 +11718,107 @@ useEffect(() => {
   let cancelled = false;
 
   const loadPayrollPeriodLogs = async () => {
+    const startedAt = performance.now();
     setPayrollLogsLoading(true);
-
+    setPayrollLogsError("");
+    // Never show stale rows from another payroll period as current.
+    setPayrollSourceTimeEntries([]);
     try {
-      const allRows = [];
-
-      /*
-        Supabase commonly returns a limited number
-        of rows per request.
-
-        Payroll can easily exceed that because one
-        employee may create several status rows per day.
-
-        Load the selected payroll period in pages.
-      */
       const pageSize = 1000;
+      const allRows = [];
+      const nextDayAfterPeriod = addDaysToDateKey(payrollDateRange.endDate, 2);
 
-      let from = 0;
+      const fetchPage = (from, includeCount = false) => {
+        // Preserve the historical clock-in boundaries and overnight margin.
+        // Stable secondary sort ensures deterministic page ordering.
+        return supabase.from("time_logs")
+          .select("*", includeCount ? { count: "exact" } : undefined)
+          .gte("clock_in", payrollDateRange.startDate)
+          .lt("clock_in", nextDayAfterPeriod)
+          .order("clock_in", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, from + pageSize - 1);
+      };
 
-      while (true) {
-        const {
-          data,
-          error,
-        } = await supabase
-          .from("time_logs")
-          .select("*")
-          .gte(
-  "clock_in",
-  payrollDateRange.startDate
-)
-.lt(
-  "clock_in",
-  addDaysToDateKey(
-    payrollDateRange.endDate,
-    2
-  )
-)
-          .order("clock_in", {
-            ascending: true,
-          })
-          .range(
-            from,
-            from + pageSize - 1
-          );
+      const firstPage = await fetchPage(0, true);
+      if (firstPage.error) throw firstPage.error;
+      if (cancelled) return;
+      const initialRows = Array.isArray(firstPage.data) ? firstPage.data : [];
+      allRows.push(...initialRows);
 
-        if (error) {
-          throw error;
+      // Fetch independent read-only pages concurrently rather than waiting
+      // for up to 5+ sequential round trips each time Payroll is opened.
+      if (Number.isFinite(firstPage.count)) {
+        for (let start = pageSize; start < firstPage.count; start += pageSize * 3) {
+          const offsets = Array.from({ length: 3 }, (_, i) => start + i * pageSize)
+            .filter((offset) => offset < firstPage.count);
+          const results = await Promise.all(offsets.map((offset) => fetchPage(offset)));
+          if (cancelled) return;
+          for (const result of results) {
+            if (result.error) throw result.error;
+            allRows.push(...(Array.isArray(result.data) ? result.data : []));
+          }
         }
-
-        const pageRows =
-          Array.isArray(data)
-            ? data
-            : [];
-
-        allRows.push(
-          ...pageRows
-        );
-
-        if (
-          pageRows.length <
-          pageSize
-        ) {
-          break;
+      } else {
+        // Some PostgREST configurations omit the count header.
+        // Keep a complete fallback so no payroll rows are silently skipped.
+        let offset = pageSize;
+        let received = initialRows.length;
+        while (received === pageSize) {
+          const result = await fetchPage(offset);
+          if (result.error) throw result.error;
+          if (cancelled) return;
+          const pageRows = Array.isArray(result.data) ? result.data : [];
+          allRows.push(...pageRows);
+          received = pageRows.length;
+          offset += pageSize;
         }
-
-        from += pageSize;
       }
 
-      const normalizedRows =
-        allRows.map((log) => ({
-          ...log,
-
-          supabase_id:
-            log.id,
-
-          id:
-            log.app_log_id ||
-            log.id,
-
-          date:
-            log.date ||
-            String(
-              log.clock_in ||
-              log.category_start ||
-              log.created_at ||
-              ""
-            ).slice(0, 10),
-
-          category:
-            log.category ||
-            log.status ||
-            "Working",
-
-          approved:
-            log.approval_status ||
-            "Pending",
-        }));
+      // Payroll must never silently treat a partially fetched period as
+      // reconciled. The exact count is from the same bounded period query.
+      if (Number.isFinite(firstPage.count) && allRows.length !== firstPage.count) {
+        throw new Error(
+          `Payroll incomplete: retrieved ${allRows.length} of ${firstPage.count} records. Retry before reviewing or exporting.`
+        );
+      }
+      const unique = [...new Map(allRows.map((log) => [
+        String(log.id), log,
+      ])).values()];
+      if (unique.length !== allRows.length) {
+        throw new Error("Payroll contained repeated time-log IDs across pages. Retry before reconciling.");
+      }
+      const normalizedRows = unique.map((log) => ({
+        ...log,
+        supabase_id: log.id,
+        id: log.app_log_id || log.id,
+        date: log.date || String(
+          log.clock_in || log.category_start || log.created_at || ""
+        ).slice(0, 10),
+        category: log.category || log.status || "Working",
+        approved: log.approval_status || "Pending",
+      }));
 
       if (!cancelled) {
-        setPayrollSourceTimeEntries(
-          normalizedRows
-        );
+        setPayrollSourceTimeEntries(normalizedRows);
+        recordFrontendTiming("payroll_period_load_complete", performance.now() - startedAt);
+        console.log("Payroll period loaded:", {
+          from: payrollDateRange.startDate,
+          through: payrollDateRange.endDate,
+          count: normalizedRows.length,
+        });
       }
-
-      console.log(
-        "Payroll period logs loaded:",
-        {
-          start:
-            payrollDateRange.startDate,
-
-          end:
-            payrollDateRange.endDate,
-
-          count:
-            normalizedRows.length,
-
-          sample:
-            normalizedRows.slice(
-              0,
-              5
-            ),
-        }
-      );
     } catch (error) {
-      console.error(
-        "Payroll period logs failed:",
-        error
-      );
-
       if (!cancelled) {
-        setPayrollSourceTimeEntries(
-          []
-        );
+        setPayrollSourceTimeEntries([]);
+        setPayrollLogsError(error?.message || "Payroll could not be loaded from Supabase.");
+        recordFrontendTiming("payroll_period_load_failed", performance.now() - startedAt, "failed");
+        console.error("Payroll period load failed:", error);
       }
     } finally {
-      if (!cancelled) {
-        setPayrollLogsLoading(
-          false
-        );
-      }
+      if (!cancelled) setPayrollLogsLoading(false);
     }
   };
-
   loadPayrollPeriodLogs();
 
   return () => {
@@ -11817,7 +11832,24 @@ useEffect(() => {
   payrollDateRange.startDate,
   payrollDateRange.endDate,
   isPayrollDateRangeSafe,
+  payrollLoadRetry,
 ]);
+
+// Payroll may contain thousands of rows. Resolve employee identities once,
+// instead of scanning the entire workforce for every log in each calculation.
+const payrollEmployeeById = useMemo(() => {
+  const index = new Map();
+  for (const employee of employees) {
+    for (const candidate of [
+      employee.id, employee.employee_id, employee.Employee_ID,
+      employee.supabase_employee_id,
+    ]) {
+      const id = String(candidate || "").trim();
+      if (id && !index.has(id)) index.set(id, employee);
+    }
+  }
+  return index;
+}, [employees]);
 
 const payrollTimeEntries = useMemo(() => {
   const selectedPayrollEmployee =
@@ -11860,22 +11892,7 @@ const payrollTimeEntries = useMemo(() => {
     }
 
     const timeLogEmployee =
-      employees.find((employee) => {
-        const employeeIds = [
-          employee.id,
-          employee.employee_id,
-          employee.Employee_ID,
-          employee.supabase_employee_id,
-        ]
-          .map((value) =>
-            String(value || "").trim()
-          )
-          .filter(Boolean);
-
-        return employeeIds.includes(
-          String(timeLog.employee_id || "").trim()
-        );
-      }) || null;
+      payrollEmployeeById.get(String(timeLog.employee_id || "").trim()) || null;
 
     const entryLob =
       timeLog.lob ||
@@ -11946,6 +11963,7 @@ const payrollTimeEntries = useMemo(() => {
 }, [
   payrollSourceTimeEntries,
   employees,
+  payrollEmployeeById,
   payrollDateRange.startDate,
   payrollDateRange.endDate,
   filters.lob,
@@ -11961,10 +11979,7 @@ const payrollLogsByEmployeeDate =
 
     payrollTimeEntries.forEach((timeLog) => {
       const employeeId = String(timeLog.employee_id || "").trim();
-      const employee = employees.find((item) =>
-        [item.id, item.employee_id, item.supabase_employee_id]
-          .some((value) => String(value || "").trim() === employeeId)
-      );
+      const employee = payrollEmployeeById.get(employeeId) || null;
 
       const storedDate = normalizeDateForFilter(
         timeLog.date ||
@@ -12033,6 +12048,7 @@ const payrollLogsByEmployeeDate =
   }, [
     payrollTimeEntries,
     employees,
+    payrollEmployeeById,
     scheduleVersions,
     scheduleExceptions,
     employeeBreakRows,
@@ -23428,7 +23444,9 @@ rows={filteredRequests.map((r) => [
   value={
     payrollLogsLoading
       ? "Loading..."
-      : payrollTimeEntries.length
+      : payrollLogsError
+        ? "Load failed"
+        : payrollTimeEntries.length
   }
 />
     </div>
@@ -23455,6 +23473,20 @@ rows={filteredRequests.map((r) => [
       {payrollRangeValidation.reason}
     </span>
   </div>
+)}
+{payrollLogsError && (
+  <div role="alert" style={{ margin: "12px 0", padding: "12px 14px", border: "1px solid #b91c1c", borderRadius: 10 }}>
+    <strong>Payroll data could not be loaded. The figures below are not available for reconciliation.</strong>
+    <p>{payrollLogsError}</p>
+    <button type="button" onClick={() => setPayrollLoadRetry((value) => value + 1)}>
+      Retry Payroll Load
+    </button>
+  </div>
+)}
+{payrollLogsLoading && (
+  <p role="status" className="helperText">
+    Retrieving payroll records for the selected period. Please do not review totals until loading completes.
+  </p>
 )}
 <div className="payrollExportActions">
   {["HR", "Admin"].includes(userRole) && (<>
@@ -23509,7 +23541,7 @@ rows={filteredRequests.map((r) => [
   Send for Review
 </button>
 </div>
-    <Card
+    {!payrollLogsLoading && !payrollLogsError && <Card
       title={`Payroll Period · ${payrollDateRange.label}`}
     >
       <Table
@@ -23688,8 +23720,8 @@ employee.holidayNames.length
     ]
   )}
 />
-    </Card>
-    {payrollDetailEmployee && (
+    </Card>}
+    {!payrollLogsLoading && !payrollLogsError && payrollDetailEmployee && (
   <PayrollDetailModal
   employee={
     payrollDetailEmployee
