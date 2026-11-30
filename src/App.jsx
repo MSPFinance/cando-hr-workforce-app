@@ -8634,6 +8634,7 @@ const filteredTimeLogEmployeeId =
   filteredTimeLogEmployee?.id ||
   "";
 const timeLogQueryKey = JSON.stringify([
+  sessionUserEmail, isAuthenticated,
   filters.employee, String(filteredTimeLogEmployeeId),
   filters.startDate, filters.endDate,
   timeLogLookbackDays, timeLogRefreshRevision,
@@ -10683,6 +10684,7 @@ let cancelled = false;
 const reloadLiveLogsOnly = async () => {
   const refreshStartedAt = performance.now();
   setTimeLogLoading(true);
+  setTimeLogLoadingMore(false);
   setTimeLogLoadError("");
   setTimeLogHistoryHasMore(false);
   setTimeLogHistoryOffset(0);
@@ -22218,9 +22220,11 @@ const noActivity = liveLobEmployees.filter(({ live }) =>
                 </button>
               </div>
               <p className="helperText">
-                {filters.startDate || filters.endDate
-                  ? "Custom date search active. Clear both dates or select Show Recent to return to the fast view."
-                  : `Showing the last ${timeLogLookbackDays} days by default, plus any still-open shifts. Older records remain in Supabase and can be searched by date.`}
+                {filters.endDate && !filters.startDate
+                  ? `Searching the ${timeLogLookbackDays}-day period ending ${filters.endDate}. Enter a start date for a wider historical range.`
+                  : filters.startDate || filters.endDate
+                    ? "Historical date search active. Select Show Recent to return to the fast view."
+                    : `Showing the last ${timeLogLookbackDays} days by default, plus any still-open shifts. Older records remain in Supabase and can be searched by date.`}
               </p>
               
 <div className="filterActions">
