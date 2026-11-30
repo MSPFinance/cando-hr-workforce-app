@@ -17707,7 +17707,18 @@ const schedule =
     key,
     "Manual time entry",
     async () => {
-      const duplicate = timeEntries.some(
+      // This record may be older than the seven-day working set.
+      // Verify the same employee and date directly in Supabase before
+      // creating a new entry, preventing history-window-induced duplicates.
+      const { data: existingForDay, error: existingDayError } = await supabase
+        .from("time_logs")
+        .select("id,employee_id,date,category,status,category_start,clock_in,category_end,clock_out,notes")
+        .eq("employee_id", String(selectedEmployeeTimeLogId))
+        .eq("date", employeeDate);
+      if (existingDayError) {
+        throw new Error("Could not verify existing time entries in Supabase. No new log was created.");
+      }
+      const duplicate = [...timeEntries, ...(existingForDay || [])].some(
         (entry) =>
           String(entry.employee_id || "") ===
             String(
