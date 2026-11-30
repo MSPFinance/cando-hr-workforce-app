@@ -11775,9 +11775,19 @@ useEffect(() => {
         }
       }
 
+      // Payroll must never silently treat a partially fetched period as
+      // reconciled. The exact count is from the same bounded period query.
+      if (Number.isFinite(firstPage.count) && allRows.length !== firstPage.count) {
+        throw new Error(
+          `Payroll incomplete: retrieved ${allRows.length} of ${firstPage.count} records. Retry before reviewing or exporting.`
+        );
+      }
       const unique = [...new Map(allRows.map((log) => [
         String(log.id), log,
       ])).values()];
+      if (unique.length !== allRows.length) {
+        throw new Error("Payroll contained repeated time-log IDs across pages. Retry before reconciling.");
+      }
       const normalizedRows = unique.map((log) => ({
         ...log,
         supabase_id: log.id,
