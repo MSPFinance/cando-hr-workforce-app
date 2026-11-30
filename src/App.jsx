@@ -1475,22 +1475,55 @@ function parseCsvLine(line) {
 }
 
 function parseCsvText(text) {
-  const lines = String(text || "")
-    .replace(/^\uFEFF/, "")
-    .split(/\r?\n/)
-    .filter((line) => line.trim() !== "");
+  // Google Sheets CSV can include line breaks and commas inside quoted cells.
+  // Splitting on newlines first turns one person into malformed roster rows.
+  const input = String(text || "").replace(/^\uFEFF/, "");
+  const records = [];
+  let row = [];
+  let value = "";
+  let inQuotes = false;
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input[i];
+    const next = input[i + 1];
+    if (ch === '"' && inQuotes && next === '"') {
+      value += '"';
+      i += 1;
+    } else if (ch === '"') {
+      inQuotes = !inQuotes;
+    } else if (ch === "," && !inQuotes) {
+      row.push(value.trim());
+      value = "";
+    } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
+      if (ch === "\r" && next === "\n") i += 1;
+      row.push(value.trim());
+      if (row.some((cell) => cell !== "")) records.push(row);
+      row = [];
+      value = "";
+    } else {
+      value += ch;
+    }
+  }
+  if (inQuotes) {
+    console.warn("Workforce CSV has unclosed quoted fields; unsafe data ignored.");
+    return [];
+  }
+  row.push(value.trim());
+  if (row.some((cell) => cell !== "")) records.push(row);
+  if (!records.length) return [];
 
-  if (!lines.length) return [];
-
-  const headers = parseCsvLine(lines[0]).map(normalizeHeader);
-
-  return lines.slice(1).map((line) => {
-    const values = parseCsvLine(line);
-    return headers.reduce((row, header, index) => {
-      row[header] = values[index] ?? "";
-      return row;
-    }, {});
-  });
+  const headers = records[0].map(normalizeHeader);
+  return records.slice(1)
+    .filter((cells) => {
+      if (cells.length > headers.length) {
+        console.warn("Skipping misaligned workforce CSV row.");
+        return false;
+      }
+      return true;
+    })
+    .map((cells) => headers.reduce((result, header, index) => {
+      if (header) result[header] = cells[index] ?? "";
+      return result;
+    }, {}));
 }
 
 function firstValue(row, keys) {
@@ -1790,7 +1823,21 @@ async function fetchWorkforceSheetRows() {
       if (!text || text.toLowerCase().includes("html")) continue;
 
       const rows = parseCsvText(text);
-      const mappedRows = rows.map(mapWorkforceSyncRow).filter(Boolean);
+      const mappedRows = rows.map(mapWorkforceSyncRow).filter((row) => {
+        if (!row) return false;
+        // Never import a flattened comma-delimited spreadsheet row as one
+        // employee name / id; valid source records remain in the Sheet.
+        const name = String(row.fullName || "");
+        const id = String(row.employeeId || "");
+        const invalidName = name.length > 110 ||
+          name.split(",").length > 3 || /[\r\n]/.test(name);
+        const invalidId = id.length > 50 || /[,\r\n]/.test(id);
+        if (invalidName || invalidId) {
+          console.warn("Skipped malformed workforce identity row.");
+          return false;
+        }
+        return true;
+      });
       if (mappedRows.length) return await reconcileApprovedReportingLines(mappedRows);
     } catch (error) {
       console.warn(`Workforce sync sheet ${sheetName} failed:`, error?.message || error);
@@ -5493,6 +5540,13 @@ pto_balance:
   supabaseProfile.employee_id ||
   supabaseProfile.Employee_ID ||
   "",
+
+  // Identity data must come from the canonical Supabase employee profile.
+  // This prevents corrupted CSV display names from breaking Payroll filters.
+  full_name:
+    supabaseProfile.full_name ||
+    supabaseProfile.employee_name ||
+    base.full_name,
 
   email:
     supabaseProfile.email ||
