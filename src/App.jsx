@@ -86,8 +86,8 @@ const today = getAppDateKey();
 
 // Keep the manager's in-memory working set small. Historical rows stay in
 // Supabase and can be retrieved through the existing date search controls.
-function getRecentTimeLogStartDate(days = 7) {
-  const dateKey = getAppDateKey();
+function getRecentTimeLogStartDate(days = 7, anchorDateKey = getAppDateKey()) {
+  const dateKey = anchorDateKey;
   const date = new Date(`${dateKey}T12:00:00Z`);
   date.setUTCDate(date.getUTCDate() - (Number(days) - 1));
   return date.toISOString().slice(0, 10);
@@ -7706,6 +7706,13 @@ const [
   // or enter a custom date range to search all historical records.
   const [timeLogLookbackDays, setTimeLogLookbackDays] = useState(7);
   const [timeLogLoading, setTimeLogLoading] = useState(false);
+  // Historical views fetch a bounded initial set. Additional pages are
+  // requested by the manager only when necessary.
+  const [timeLogHistoryHasMore, setTimeLogHistoryHasMore] = useState(false);
+  const [timeLogHistoryOffset, setTimeLogHistoryOffset] = useState(0);
+  const [timeLogLoadingMore, setTimeLogLoadingMore] = useState(false);
+  const timeLogLoadMoreInFlightRef = useRef(false);
+  const timeLogQueryKeyRef = useRef("");
   const [timeLogLoadError, setTimeLogLoadError] = useState("");
   const [attendanceDetailDepartment, setAttendanceDetailDepartment] =
   useState("");
@@ -8626,6 +8633,13 @@ const filteredTimeLogEmployeeId =
   filteredTimeLogEmployee?.employee_id ||
   filteredTimeLogEmployee?.id ||
   "";
+const timeLogQueryKey = JSON.stringify([
+  sessionUserEmail, isAuthenticated,
+  filters.employee, String(filteredTimeLogEmployeeId),
+  filters.startDate, filters.endDate,
+  timeLogLookbackDays, timeLogRefreshRevision,
+]);
+timeLogQueryKeyRef.current = timeLogQueryKey;
 
   const searchingEmployees =
   tab === "employees" &&
@@ -10670,14 +10684,24 @@ let cancelled = false;
 const reloadLiveLogsOnly = async () => {
   const refreshStartedAt = performance.now();
   setTimeLogLoading(true);
+  setTimeLogLoadingMore(false);
   setTimeLogLoadError("");
+  setTimeLogHistoryHasMore(false);
+  setTimeLogHistoryOffset(0);
   try {
+    if (filters.startDate && filters.endDate && filters.startDate > filters.endDate) {
+      setTimeEntries([]);
+      setSelectedTimeLogIds([]);
+      throw new Error("The historical search start date must be on or before the end date.");
+    }
     // Default to seven calendar days rather than loading five thousand
     // historical records on every login. Explicit Start/End filters always
     // override the rolling window and allow older dates to be retrieved.
     const customDateSearch = Boolean(filters.startDate || filters.endDate);
-    const recentStartDate = getRecentTimeLogStartDate(timeLogLookbackDays);
-    const queryStartDate = customDateSearch ? filters.startDate : recentStartDate;
+    // If only an end date is entered, search that 7/14-day window rather
+    // than unintentionally retrieving the entire database from its start.
+    const queryStartDate = filters.startDate ||
+      getRecentTimeLogStartDate(timeLogLookbackDays, filters.endDate || getAppDateKey());
     const pageSize = 1000;
     const maxRows = 5000;
     const collected = [];
@@ -10729,6 +10753,8 @@ const reloadLiveLogsOnly = async () => {
     }));
     setTimeEntries(normalized);
     setSelectedTimeLogIds([]);
+    setTimeLogHistoryOffset(collected.length);
+    setTimeLogHistoryHasMore(collected.length >= maxRows);
     console.log("Manager time logs refreshed from Supabase:", normalized.length);
     recordFrontendTiming("manager_time_logs_refresh_complete", performance.now() - refreshStartedAt);
     if (collected.length >= maxRows) {
@@ -10805,10 +10831,12 @@ const logMatchesCurrentFilters = (log) => {
   }
 
   const customDateSearch = Boolean(filters.startDate || filters.endDate);
-  const effectiveStart = customDateSearch
-    ? filters.startDate
-    : getRecentTimeLogStartDate(timeLogLookbackDays);
-  if (effectiveStart && logDate < effectiveStart && log.clock_out) {
+  const effectiveStart = filters.startDate ||
+    getRecentTimeLogStartDate(timeLogLookbackDays, filters.endDate || getAppDateKey());
+  // Only retain older open shifts in the default recent view.
+  // A historical date search should never include unrelated active shifts.
+  if (effectiveStart && logDate < effectiveStart &&
+      (customDateSearch || log.clock_out)) {
     return false;
   }
 
@@ -10933,6 +10961,75 @@ return () => {
   timeLogRefreshRevision,
   timeLogLookbackDays,
 ]);
+
+// Opt-in pagination for historical date searches exceeding the 5,000-row
+// initial safety limit. Avoid re-reading the already loaded 5,000 records.
+async function loadMoreManagerTimeLogs() {
+  if (!supabase || !isAuthenticated || isAgentOnly ||
+      !timeLogHistoryHasMore || timeLogLoading || timeLogLoadingMore ||
+      timeLogLoadMoreInFlightRef.current) {
+    return;
+  }
+
+  const pageSize = 1000;
+  const offset = timeLogHistoryOffset;
+  const requestKey = timeLogQueryKey;
+  const startedAt = performance.now();
+  timeLogLoadMoreInFlightRef.current = true;
+  setTimeLogLoadingMore(true);
+  setTimeLogLoadError("");
+  try {
+    let query = supabase.from("time_logs").select("*")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + pageSize - 1);
+
+    if (filters.employee !== "All" && filteredTimeLogEmployeeId) {
+      query = query.eq("employee_id", String(filteredTimeLogEmployeeId));
+    }
+    const queryStartDate = filters.startDate ||
+      getRecentTimeLogStartDate(timeLogLookbackDays, filters.endDate || getAppDateKey());
+    query = query.gte("date", queryStartDate);
+    if (filters.endDate) query = query.lte("date", filters.endDate);
+
+    const { data, error } = await query;
+    if (error) throw error;
+    if (timeLogQueryKeyRef.current !== requestKey) return;
+
+    const page = Array.isArray(data) ? data : [];
+    const normalized = page.map((log) => ({
+      ...log,
+      supabase_id: log.id,
+      id: log.app_log_id || log.id,
+      date: log.date || String(log.clock_in || log.category_start || log.created_at || "").slice(0, 10),
+      category: log.category || log.status || "Working",
+      approved: log.approval_status || log.approved || "Pending",
+    }));
+    setTimeEntries((current) => {
+      const byId = new Map(current.map((log) => [
+        String(log.supabase_id || log.id), log,
+      ]));
+      for (const log of normalized) {
+        const id = String(log.supabase_id);
+        if (!byId.has(id)) byId.set(id, log);
+      }
+      return [...byId.values()];
+    });
+    setTimeLogHistoryOffset(offset + page.length);
+    setTimeLogHistoryHasMore(page.length === pageSize);
+    recordFrontendTiming("manager_time_logs_load_more", performance.now() - startedAt);
+  } catch (error) {
+    if (timeLogQueryKeyRef.current === requestKey) {
+      setTimeLogLoadError(error.message || "Unable to load more time logs.");
+      showToast("Historical search failed", error.message || "Please try again.", "danger");
+    }
+  } finally {
+    timeLogLoadMoreInFlightRef.current = false;
+    if (timeLogQueryKeyRef.current === requestKey) {
+      setTimeLogLoadingMore(false);
+    }
+  }
+}
   
 /*
   Disabled temporarily because startup synchronization is already
@@ -22123,9 +22220,11 @@ const noActivity = liveLobEmployees.filter(({ live }) =>
                 </button>
               </div>
               <p className="helperText">
-                {filters.startDate || filters.endDate
-                  ? "Custom date search active. Clear both dates or select Show Recent to return to the fast view."
-                  : `Showing the last ${timeLogLookbackDays} days by default, plus any still-open shifts. Older records remain in Supabase and can be searched by date.`}
+                {filters.endDate && !filters.startDate
+                  ? `Searching the ${timeLogLookbackDays}-day period ending ${filters.endDate}. Enter a start date for a wider historical range.`
+                  : filters.startDate || filters.endDate
+                    ? "Historical date search active. Select Show Recent to return to the fast view."
+                    : `Showing the last ${timeLogLookbackDays} days by default, plus any still-open shifts. Older records remain in Supabase and can be searched by date.`}
               </p>
               
 <div className="filterActions">
@@ -22134,7 +22233,7 @@ const noActivity = liveLobEmployees.filter(({ live }) =>
   </button>
 
   <button type="button" onClick={selectAllFilteredTimeLogs}>
-    Select All Filtered
+    Select All Loaded Filtered
   </button>
 
   <button type="button" onClick={clearSelectedTimeLogs}>
@@ -22191,11 +22290,24 @@ const noActivity = liveLobEmployees.filter(({ live }) =>
 <p className="helperText">
   Showing{" "}
   {editableTimeLogs.length ? timeLogPage * 100 + 1 : 0}–{Math.min((timeLogPage + 1) * 100, editableTimeLogs.length)} of{" "}
-  {editableTimeLogs.length} matching time logs.{" "}
+  {editableTimeLogs.length} matching loaded time logs.{" "}
   {timeLogLoading ? "Refreshing from Supabase..." : ""}
   {timeLogLoadError ? `Refresh error: ${timeLogLoadError}` : ""}
-  {editableTimeLogs.length >= 5000 ? " Narrow the employee/date filters for older records." : ""}
+  {timeLogHistoryHasMore ? " More history is available to load on request." : ""}
 </p>
+{timeLogHistoryHasMore && !timeLogLoading && (
+  <div className="filterActions">
+    <button
+      type="button"
+      className="btn"
+      disabled={timeLogLoadingMore}
+      onClick={loadMoreManagerTimeLogs}
+    >
+      {timeLogLoadingMore ? "Loading next 1,000..." : "Load next 1,000 time logs"}
+    </button>
+    <span className="helperText">Older records remain in Supabase. Loading more will not delete or change them.</span>
+  </div>
+)}
 <div className="filterActions">
   <button type="button" disabled={timeLogPage === 0} onClick={() => setTimeLogPage((page) => Math.max(0, page - 1))}>Previous 100</button>
   <span>Page {timeLogPage + 1} of {Math.max(1, Math.ceil(editableTimeLogs.length / 100))}</span>
