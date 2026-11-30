@@ -11825,6 +11825,22 @@ useEffect(() => {
   payrollLoadRetry,
 ]);
 
+// Payroll may contain thousands of rows. Resolve employee identities once,
+// instead of scanning the entire workforce for every log in each calculation.
+const payrollEmployeeById = useMemo(() => {
+  const index = new Map();
+  for (const employee of employees) {
+    for (const candidate of [
+      employee.id, employee.employee_id, employee.Employee_ID,
+      employee.supabase_employee_id,
+    ]) {
+      const id = String(candidate || "").trim();
+      if (id && !index.has(id)) index.set(id, employee);
+    }
+  }
+  return index;
+}, [employees]);
+
 const payrollTimeEntries = useMemo(() => {
   const selectedPayrollEmployee =
     filters.employee !== "All"
@@ -11866,22 +11882,7 @@ const payrollTimeEntries = useMemo(() => {
     }
 
     const timeLogEmployee =
-      employees.find((employee) => {
-        const employeeIds = [
-          employee.id,
-          employee.employee_id,
-          employee.Employee_ID,
-          employee.supabase_employee_id,
-        ]
-          .map((value) =>
-            String(value || "").trim()
-          )
-          .filter(Boolean);
-
-        return employeeIds.includes(
-          String(timeLog.employee_id || "").trim()
-        );
-      }) || null;
+      payrollEmployeeById.get(String(timeLog.employee_id || "").trim()) || null;
 
     const entryLob =
       timeLog.lob ||
@@ -11952,6 +11953,7 @@ const payrollTimeEntries = useMemo(() => {
 }, [
   payrollSourceTimeEntries,
   employees,
+  payrollEmployeeById,
   payrollDateRange.startDate,
   payrollDateRange.endDate,
   filters.lob,
@@ -11967,10 +11969,7 @@ const payrollLogsByEmployeeDate =
 
     payrollTimeEntries.forEach((timeLog) => {
       const employeeId = String(timeLog.employee_id || "").trim();
-      const employee = employees.find((item) =>
-        [item.id, item.employee_id, item.supabase_employee_id]
-          .some((value) => String(value || "").trim() === employeeId)
-      );
+      const employee = payrollEmployeeById.get(employeeId) || null;
 
       const storedDate = normalizeDateForFilter(
         timeLog.date ||
@@ -12039,6 +12038,7 @@ const payrollLogsByEmployeeDate =
   }, [
     payrollTimeEntries,
     employees,
+    payrollEmployeeById,
     scheduleVersions,
     scheduleExceptions,
     employeeBreakRows,
