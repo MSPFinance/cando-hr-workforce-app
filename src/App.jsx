@@ -7559,6 +7559,8 @@ const [
   payrollLogsLoading,
   setPayrollLogsLoading,
 ] = useState(false);
+const [payrollLogsError, setPayrollLogsError] = useState("");
+const [payrollLoadRetry, setPayrollLoadRetry] = useState(0);
 
 const [
   payrollDetailEmployeeId,
@@ -11716,148 +11718,97 @@ useEffect(() => {
   let cancelled = false;
 
   const loadPayrollPeriodLogs = async () => {
+    const startedAt = performance.now();
     setPayrollLogsLoading(true);
-
+    setPayrollLogsError("");
+    // Never show stale rows from another payroll period as current.
+    setPayrollSourceTimeEntries([]);
     try {
-      const allRows = [];
-
-      /*
-        Supabase commonly returns a limited number
-        of rows per request.
-
-        Payroll can easily exceed that because one
-        employee may create several status rows per day.
-
-        Load the selected payroll period in pages.
-      */
       const pageSize = 1000;
+      const allRows = [];
+      const nextDayAfterPeriod = addDaysToDateKey(payrollDateRange.endDate, 2);
 
-      let from = 0;
+      const fetchPage = (from, includeCount = false) => {
+        // Preserve the historical clock-in boundaries and overnight margin.
+        // Stable secondary sort ensures deterministic page ordering.
+        return supabase.from("time_logs")
+          .select("*", includeCount ? { count: "exact" } : undefined)
+          .gte("clock_in", payrollDateRange.startDate)
+          .lt("clock_in", nextDayAfterPeriod)
+          .order("clock_in", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, from + pageSize - 1);
+      };
 
-      while (true) {
-        const {
-          data,
-          error,
-        } = await supabase
-          .from("time_logs")
-          .select("*")
-          .gte(
-  "clock_in",
-  payrollDateRange.startDate
-)
-.lt(
-  "clock_in",
-  addDaysToDateKey(
-    payrollDateRange.endDate,
-    2
-  )
-)
-          .order("clock_in", {
-            ascending: true,
-          })
-          .range(
-            from,
-            from + pageSize - 1
-          );
+      const firstPage = await fetchPage(0, true);
+      if (firstPage.error) throw firstPage.error;
+      if (cancelled) return;
+      const initialRows = Array.isArray(firstPage.data) ? firstPage.data : [];
+      allRows.push(...initialRows);
 
-        if (error) {
-          throw error;
+      // Fetch independent read-only pages concurrently rather than waiting
+      // for up to 5+ sequential round trips each time Payroll is opened.
+      if (Number.isFinite(firstPage.count)) {
+        for (let start = pageSize; start < firstPage.count; start += pageSize * 3) {
+          const offsets = Array.from({ length: 3 }, (_, i) => start + i * pageSize)
+            .filter((offset) => offset < firstPage.count);
+          const results = await Promise.all(offsets.map((offset) => fetchPage(offset)));
+          if (cancelled) return;
+          for (const result of results) {
+            if (result.error) throw result.error;
+            allRows.push(...(Array.isArray(result.data) ? result.data : []));
+          }
         }
-
-        const pageRows =
-          Array.isArray(data)
-            ? data
-            : [];
-
-        allRows.push(
-          ...pageRows
-        );
-
-        if (
-          pageRows.length <
-          pageSize
-        ) {
-          break;
+      } else {
+        // Some PostgREST configurations omit the count header.
+        // Keep a complete fallback so no payroll rows are silently skipped.
+        let offset = pageSize;
+        let received = initialRows.length;
+        while (received === pageSize) {
+          const result = await fetchPage(offset);
+          if (result.error) throw result.error;
+          if (cancelled) return;
+          const pageRows = Array.isArray(result.data) ? result.data : [];
+          allRows.push(...pageRows);
+          received = pageRows.length;
+          offset += pageSize;
         }
-
-        from += pageSize;
       }
 
-      const normalizedRows =
-        allRows.map((log) => ({
-          ...log,
-
-          supabase_id:
-            log.id,
-
-          id:
-            log.app_log_id ||
-            log.id,
-
-          date:
-            log.date ||
-            String(
-              log.clock_in ||
-              log.category_start ||
-              log.created_at ||
-              ""
-            ).slice(0, 10),
-
-          category:
-            log.category ||
-            log.status ||
-            "Working",
-
-          approved:
-            log.approval_status ||
-            "Pending",
-        }));
+      const unique = [...new Map(allRows.map((log) => [
+        String(log.id), log,
+      ])).values()];
+      const normalizedRows = unique.map((log) => ({
+        ...log,
+        supabase_id: log.id,
+        id: log.app_log_id || log.id,
+        date: log.date || String(
+          log.clock_in || log.category_start || log.created_at || ""
+        ).slice(0, 10),
+        category: log.category || log.status || "Working",
+        approved: log.approval_status || "Pending",
+      }));
 
       if (!cancelled) {
-        setPayrollSourceTimeEntries(
-          normalizedRows
-        );
+        setPayrollSourceTimeEntries(normalizedRows);
+        recordFrontendTiming("payroll_period_load_complete", performance.now() - startedAt);
+        console.log("Payroll period loaded:", {
+          from: payrollDateRange.startDate,
+          through: payrollDateRange.endDate,
+          count: normalizedRows.length,
+        });
       }
-
-      console.log(
-        "Payroll period logs loaded:",
-        {
-          start:
-            payrollDateRange.startDate,
-
-          end:
-            payrollDateRange.endDate,
-
-          count:
-            normalizedRows.length,
-
-          sample:
-            normalizedRows.slice(
-              0,
-              5
-            ),
-        }
-      );
     } catch (error) {
-      console.error(
-        "Payroll period logs failed:",
-        error
-      );
-
       if (!cancelled) {
-        setPayrollSourceTimeEntries(
-          []
-        );
+        setPayrollSourceTimeEntries([]);
+        setPayrollLogsError(error?.message || "Payroll could not be loaded from Supabase.");
+        recordFrontendTiming("payroll_period_load_failed", performance.now() - startedAt, "failed");
+        console.error("Payroll period load failed:", error);
       }
     } finally {
-      if (!cancelled) {
-        setPayrollLogsLoading(
-          false
-        );
-      }
+      if (!cancelled) setPayrollLogsLoading(false);
     }
   };
-
   loadPayrollPeriodLogs();
 
   return () => {
@@ -11871,6 +11822,7 @@ useEffect(() => {
   payrollDateRange.startDate,
   payrollDateRange.endDate,
   isPayrollDateRangeSafe,
+  payrollLoadRetry,
 ]);
 
 const payrollTimeEntries = useMemo(() => {
@@ -23482,7 +23434,9 @@ rows={filteredRequests.map((r) => [
   value={
     payrollLogsLoading
       ? "Loading..."
-      : payrollTimeEntries.length
+      : payrollLogsError
+        ? "Load failed"
+        : payrollTimeEntries.length
   }
 />
     </div>
@@ -23509,6 +23463,20 @@ rows={filteredRequests.map((r) => [
       {payrollRangeValidation.reason}
     </span>
   </div>
+)}
+{payrollLogsError && (
+  <div role="alert" style={{ margin: "12px 0", padding: "12px 14px", border: "1px solid #b91c1c", borderRadius: 10 }}>
+    <strong>Payroll data could not be loaded. The figures below are not available for reconciliation.</strong>
+    <p>{payrollLogsError}</p>
+    <button type="button" onClick={() => setPayrollLoadRetry((value) => value + 1)}>
+      Retry Payroll Load
+    </button>
+  </div>
+)}
+{payrollLogsLoading && (
+  <p role="status" className="helperText">
+    Retrieving payroll records for the selected period. Please do not review totals until loading completes.
+  </p>
 )}
 <div className="payrollExportActions">
   {["HR", "Admin"].includes(userRole) && (<>
@@ -23563,7 +23531,7 @@ rows={filteredRequests.map((r) => [
   Send for Review
 </button>
 </div>
-    <Card
+    {!payrollLogsLoading && !payrollLogsError && <Card
       title={`Payroll Period · ${payrollDateRange.label}`}
     >
       <Table
@@ -23742,8 +23710,8 @@ employee.holidayNames.length
     ]
   )}
 />
-    </Card>
-    {payrollDetailEmployee && (
+    </Card>}
+    {!payrollLogsLoading && !payrollLogsError && payrollDetailEmployee && (
   <PayrollDetailModal
   employee={
     payrollDetailEmployee
