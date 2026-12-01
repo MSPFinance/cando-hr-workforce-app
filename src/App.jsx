@@ -5555,6 +5555,7 @@ pto_balance:
     base.email,
 
   role:
+    supabaseProfile.account_role ||
     supabaseProfile.role ||
     base.role,
 
