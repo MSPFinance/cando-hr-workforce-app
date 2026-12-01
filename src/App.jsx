@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { recordFrontendTiming } from "./lib/frontendPerformance.js";
+import { canExportPayrollCsv, PAYROLL_CSV_DENIED_MESSAGE } from "./lib/payrollExportPermissions.js";
 import { createClient } from "@supabase/supabase-js";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -5554,6 +5555,7 @@ pto_balance:
     base.email,
 
   role:
+    supabaseProfile.account_role ||
     supabaseProfile.role ||
     base.role,
 
@@ -20149,8 +20151,8 @@ function downloadPayrollSummaryCsv(
   summaryRows,
   scopeLabel
 ) {
-  if (!["HR", "Admin"].includes(userRole)) {
-    showToast("Export restricted", "Only HR and Admin can export Payroll files.", "warning");
+  if (!canExportPayrollCsv(userRole)) {
+    showToast("Export restricted", PAYROLL_CSV_DENIED_MESSAGE, "warning");
     return;
   }
   if (!summaryRows?.length) {
@@ -20287,8 +20289,8 @@ function exportPayrollAllCsv() {
 function exportPayrollEmployeeCsv(
   summaryEmployee
 ) {
-  if (!["HR", "Admin"].includes(userRole)) {
-    showToast("Export restricted", "Only HR and Admin can export Payroll files.", "warning");
+  if (!canExportPayrollCsv(userRole)) {
+    showToast("Export restricted", PAYROLL_CSV_DENIED_MESSAGE, "warning");
     return;
   }
   if (
@@ -23489,7 +23491,7 @@ rows={filteredRequests.map((r) => [
   </p>
 )}
 <div className="payrollExportActions">
-  {["HR", "Admin"].includes(userRole) && (<>
+  {canExportPayrollCsv(userRole) && (<>
   <button
     type="button"
     className="btn"
