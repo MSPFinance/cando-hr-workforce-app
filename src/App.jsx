@@ -12603,6 +12603,8 @@ holidayRules.add(
 
       const payrollLeaveTypes = [
         "pto",
+        "pto - planned",
+        "pto - unplanned",
         "vto",
         "sick leave",
         "paid leave",
@@ -13136,29 +13138,21 @@ const getLeaveLogMinutesWithinSchedule = (
   );
 };
 
-const dayPtoLogMinutes =
-  getLeaveLogMinutesWithinSchedule(
-    leaveIntervalsByType.pto
-  );
+const allApprovedPtoIntervals = [
+  ...leaveIntervalsByType.pto,
+  ...leaveIntervalsByType["pto - planned"],
+  ...leaveIntervalsByType["pto - unplanned"],
+];
+const dayPtoLogMinutes = getLeaveLogMinutesWithinSchedule(allApprovedPtoIntervals);
 
 const dayVtoLogMinutes =
   getLeaveLogMinutesWithinSchedule(
     leaveIntervalsByType.vto
   );
 
-  const dayPtoPlannedLogMinutes =
-  getLeaveLogMinutesWithinSchedule(
-    leaveIntervalsByType[
-      "pto - planned"
-    ]
-  );
-
-const dayPtoUnplannedLogMinutes =
-  getLeaveLogMinutesWithinSchedule(
-    leaveIntervalsByType[
-      "pto - unplanned"
-    ]
-  );
+// PTO intervals are merged across the three labels above.
+const dayPtoPlannedLogMinutes = 0;
+const dayPtoUnplannedLogMinutes = 0;
 
 const dayVtoPlannedLogMinutes =
   getLeaveLogMinutesWithinSchedule(
@@ -13792,12 +13786,35 @@ const dayPaidLeaveMinutes =
   Cap scheduled payable time so overlapping records
   can never create duplicate payable minutes.
 */
+// PTO is paid scheduled leave, never worked time. Holiday base pay already
+// covers the schedule on a paid non-worked holiday. Merge intervals so
+// overlapping work, prize leave and PTO cannot create extra base pay.
+const fullDayPto = ["pto", "pto - planned", "pto - unplanned"].includes(approvedLeaveType);
+const ptoPayableIntervals =
+  dayHolidayPaidNotWorkedMinutes > 0 || (approvedLeave && !fullDayPto)
+    ? []
+    : fullDayPto && scheduleRange
+      ? [scheduleRange]
+      : allApprovedPtoIntervals;
+const additionalPtoPayableMinutes = payrollDayScheduledMinutes > 0
+  ? Math.max(0,
+      getLeaveLogMinutesWithinSchedule([
+        ...mergedAttendance,
+        ...leaveIntervalsByType["prize - early leave"],
+        ...ptoPayableIntervals,
+      ]) -
+      getLeaveLogMinutesWithinSchedule([
+        ...mergedAttendance,
+        ...leaveIntervalsByType["prize - early leave"],
+      ]))
+  : 0;
 const dayScheduledPayableMinutes =
   Math.min(
     payrollDayScheduledMinutes,
     dayTrackedWithinSchedule +
       dayPaidLeaveMinutes +
-      dayPrizeEarlyLeaveLogMinutes
+      dayPrizeEarlyLeaveLogMinutes +
+      additionalPtoPayableMinutes
   );
 
 /*
