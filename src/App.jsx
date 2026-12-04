@@ -11980,6 +11980,7 @@ const payrollTimeEntries = useMemo(() => {
 const payrollLogsByEmployeeDate =
   useMemo(() => {
     const index = new Map();
+    const scheduleByEmployee = new WeakMap();
 
     payrollTimeEntries.forEach((timeLog) => {
       const employeeId = String(timeLog.employee_id || "").trim();
@@ -12013,14 +12014,15 @@ const payrollLogsByEmployeeDate =
         const previousDayName = WEEK_DAYS[
           previousShiftDay.getUTCDay()
         ];
-        const previousSchedule = getStableSchedule(
-          employee,
-          scheduleVersions,
-          previousDayName,
-          employeeBreakRows,
-          scheduleExceptions,
-          previousShiftDate
-        );
+        if (!scheduleByEmployee.has(employee)) scheduleByEmployee.set(employee, new Map());
+        const employeeSchedules = scheduleByEmployee.get(employee);
+        if (!employeeSchedules.has(previousShiftDate)) {
+          employeeSchedules.set(previousShiftDate, getStableSchedule(
+            employee, scheduleVersions, previousDayName, employeeBreakRows,
+            scheduleExceptions, previousShiftDate
+          ));
+        }
+        const previousSchedule = employeeSchedules.get(previousShiftDate);
         const previousStart = timeToMinutes(previousSchedule.shift_start);
         const previousEnd = timeToMinutes(previousSchedule.shift_end);
 
