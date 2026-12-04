@@ -11854,6 +11854,7 @@ const payrollEmployeeById = useMemo(() => {
 }, [employees]);
 
 const payrollTimeEntries = useMemo(() => {
+  if (tab !== "payroll" || !isAuthenticated || isAgentOnly) return [];
   const selectedPayrollEmployee =
     filters.employee !== "All"
       ? employees.find(
@@ -11963,6 +11964,7 @@ const payrollTimeEntries = useMemo(() => {
     );
   });
 }, [
+  tab, isAuthenticated, isAgentOnly,
   payrollSourceTimeEntries,
   employees,
   payrollEmployeeById,
@@ -11978,6 +11980,7 @@ const payrollTimeEntries = useMemo(() => {
 const payrollLogsByEmployeeDate =
   useMemo(() => {
     const index = new Map();
+    const scheduleByEmployee = new WeakMap();
 
     payrollTimeEntries.forEach((timeLog) => {
       const employeeId = String(timeLog.employee_id || "").trim();
@@ -12011,14 +12014,15 @@ const payrollLogsByEmployeeDate =
         const previousDayName = WEEK_DAYS[
           previousShiftDay.getUTCDay()
         ];
-        const previousSchedule = getStableSchedule(
-          employee,
-          scheduleVersions,
-          previousDayName,
-          employeeBreakRows,
-          scheduleExceptions,
-          previousShiftDate
-        );
+        if (!scheduleByEmployee.has(employee)) scheduleByEmployee.set(employee, new Map());
+        const employeeSchedules = scheduleByEmployee.get(employee);
+        if (!employeeSchedules.has(previousShiftDate)) {
+          employeeSchedules.set(previousShiftDate, getStableSchedule(
+            employee, scheduleVersions, previousDayName, employeeBreakRows,
+            scheduleExceptions, previousShiftDate
+          ));
+        }
+        const previousSchedule = employeeSchedules.get(previousShiftDate);
         const previousStart = timeToMinutes(previousSchedule.shift_start);
         const previousEnd = timeToMinutes(previousSchedule.shift_end);
 
@@ -12057,6 +12061,14 @@ const payrollLogsByEmployeeDate =
   ]);
 
 const payrollEmployeePeriodSummary = useMemo(() => {
+  if (tab !== "payroll" || !isAuthenticated || isAgentOnly || payrollLogsLoading || payrollLogsError) return [];
+  const localTimeFormatters = new Map();
+  const requestsByEmployee = new Map();
+  requests.forEach((request, order) => {
+    const id = String(request.employee_id || request.Employee_ID || "").trim();
+    if (!requestsByEmployee.has(id)) requestsByEmployee.set(id, []);
+    requestsByEmployee.get(id).push({ request, order });
+  });
   /*
     Payroll reconciliation engine.
 
@@ -12164,18 +12176,13 @@ const payrollEmployeePeriodSummary = useMemo(() => {
       return "";
     }
 
-    return new Intl.DateTimeFormat(
-      "en-GB",
-      {
-        timeZone:
-          getEmployeeTimeZone(
-            employee
-          ),
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      }
-    ).format(parsedDate);
+    const zone = getEmployeeTimeZone(employee);
+    if (!localTimeFormatters.has(zone)) {
+      localTimeFormatters.set(zone, new Intl.DateTimeFormat("en-GB", {
+        timeZone: zone, hour: "2-digit", minute: "2-digit", hour12: false,
+      }));
+    }
+    return localTimeFormatters.get(zone).format(parsedDate);
   };
 
   /*
@@ -12307,6 +12314,10 @@ const payrollEmployeePeriodSummary = useMemo(() => {
             )
             .filter(Boolean);
 
+        const employeeRequests = [...new Set(employeeIds)]
+          .flatMap(id => requestsByEmployee.get(id) || [])
+          .sort((a, b) => a.order - b.order)
+          .map(item => item.request);
         const employeeId =
   String(
     employee.employee_id ||
@@ -12572,7 +12583,7 @@ holidayRules.add(
               Approved absence covering this day.
             */
             const approvedLeave =
-  requests.find(
+  employeeRequests.find(
     (request) => {
       const requestEmployeeId =
         String(
@@ -14174,13 +14185,12 @@ status,
       }
     );
 
-  return result.sort(
-    (a, b) =>
-      a.employeeName.localeCompare(
-        b.employeeName
-      )
+  const sortedResult = result.sort(
+    (a, b) => a.employeeName.localeCompare(b.employeeName)
   );
+  return sortedResult;
 }, [
+  tab, isAuthenticated, isAgentOnly, payrollLogsLoading, payrollLogsError,
   filteredVisibleEmployees,
   payrollLogsByEmployeeDate,
   payrollDateRange.startDate,
