@@ -506,6 +506,27 @@ export const DISPOSITION_RULES = [
       "Secondary dropdown",
   }),
 
+  disposition({
+    lobs: [ALL],
+    departments: [ALL],
+
+    status: "Meeting",
+
+    subStatus:
+      "RoundTable",
+
+    reportingCategory:
+      "Auxiliary / Operational",
+
+    productive: false,
+
+    countsInUtilization:
+      true,
+
+    captureMethod:
+      "Secondary dropdown",
+  }),
+
 
   // ==========================================================
   // TRAINING
