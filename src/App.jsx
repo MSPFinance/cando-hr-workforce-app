@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { recordFrontendTiming } from "./lib/frontendPerformance.js";
+import { applyLivePtoSnapshot } from "./lib/livePtoSnapshot.js";
 import { canExportPayrollCsv, PAYROLL_CSV_DENIED_MESSAGE } from "./lib/payrollExportPermissions.js";
 import { createClient } from "@supabase/supabase-js";
 import jsPDF from "jspdf";
@@ -7882,6 +7883,16 @@ console.log(
 */
 finalSyncedEmployees =
   balanceResult.employees;
+
+// The spreadsheet's planning balance may be stale. Preserve the live
+// Supabase PTO ledger when applying a manual workforce/roster refresh.
+if (supabase) {
+  const { data: livePtoRows, error: livePtoError } = await supabase
+    .from("employee_balances")
+    .select("employee_id,current_available_days,available_days,pto_balance_days,vacation_days,vacation_taken");
+  if (livePtoError) throw new Error("Live vacation balances could not be refreshed; roster sync was stopped to protect PTO.");
+  finalSyncedEmployees = applyLivePtoSnapshot(finalSyncedEmployees, employees, livePtoRows || []);
+}
 
 /*
   Build one schedule-version row for every
