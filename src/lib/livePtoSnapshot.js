@@ -1,5 +1,14 @@
 // The roster spreadsheet is operational schedule input, not the live PTO ledger.
 const dayValue = value => value === null || value === undefined || String(value).trim() === "" || !Number.isFinite(Number(value)) || Number(value) < 0 ? null : Number(value);
+export function classifyPtoSnapshot(row) {
+  const values = [row?.current_available_days, row?.available_days, row?.pto_balance_days].map(dayValue).filter(value => value !== null);
+  return !values.length ? "missing" : new Set(values).size > 1 ? "conflict" : "recorded";
+}
+export function ptoAvailabilityText(employee, days) {
+  if (employee?.pto_balance_status === "missing") return "Pending verification";
+  if (employee?.pto_balance_status === "conflict") return "Needs reconciliation";
+  return `${days} day(s)`;
+}
 const employeeKey = employee => String(employee?.supabase_employee_id || employee?.employee_id || employee?.id || "").trim();
 const keys = ["pto_balance_days", "available_days", "current_available_days", "pto_balance", "vacation_entitlement_days", "vacation_taken_days"];
 export function applyLivePtoSnapshot(syncedEmployees, previousEmployees, balances) {
@@ -22,6 +31,7 @@ export function applyLivePtoSnapshot(syncedEmployees, previousEmployees, balance
       if (Object.hasOwn(previous, key)) result[key] = previous[key];
       else delete result[key];
     }
+    result.pto_balance_status = duplicateIds.has(id) ? "conflict" : classifyPtoSnapshot(row);
     if (!row) return result;
     const days = dayValue(row.current_available_days) ?? dayValue(row.available_days) ?? dayValue(row.pto_balance_days);
     if (days !== null) Object.assign(result, {pto_balance_days:days,available_days:days,current_available_days:days,pto_balance:days*8});

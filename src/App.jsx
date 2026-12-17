@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { recordFrontendTiming } from "./lib/frontendPerformance.js";
-import { applyLivePtoSnapshot } from "./lib/livePtoSnapshot.js";
+import { applyLivePtoSnapshot, classifyPtoSnapshot, ptoAvailabilityText } from "./lib/livePtoSnapshot.js";
 import { canExportPayrollCsv, PAYROLL_CSV_DENIED_MESSAGE } from "./lib/payrollExportPermissions.js";
 import { createClient } from "@supabase/supabase-js";
 import jsPDF from "jspdf";
@@ -5288,6 +5288,7 @@ function mapSupabaseEmployee(row = {}, balance = {}, schedule = {}, base = {}) {
     second_break_end: formatMilitaryTime(firstKnownValue(schedule, ["second_break_end", "break_2_end"], firstKnownValue(row, ["second_break_end", "Break_2_End"], "15:15"))),
     break_minutes: safeNumber(firstKnownValue(schedule, ["break_minutes"], firstKnownValue(row, ["break_minutes"], 60)), 60),
     lunch_minutes: safeNumber(firstKnownValue(schedule, ["lunch_minutes"], firstKnownValue(row, ["lunch_minutes"], 60)), 60),
+    pto_balance_status: classifyPtoSnapshot(balance),
     pto_balance: safeNumber(firstKnownValue(balance, ["available_hours_reference", "available_hours", "pto_balance", "pto_hours", "vacation_hours"], firstKnownValue(row, ["pto_balance"], 0)), 0),
     sick_balance: safeNumber(firstKnownValue(balance, ["sick_balance", "sick_hours"], firstKnownValue(row, ["sick_balance"], 0)), 0),
     vto_balance: safeNumber(firstKnownValue(balance, ["approved_vto_hours", "vto_balance", "vto_hours"], firstKnownValue(row, ["vto_balance"], 0)), 0),
@@ -5473,6 +5474,7 @@ for (const key of balanceKeys) {
 
       return {
   ...base,
+pto_balance_status: classifyPtoSnapshot(supabaseBalance),
 pto_balance_days: safeNumber(
   firstKnownValue(
     supabaseBalance || {},
@@ -21896,7 +21898,7 @@ if (startupLoading) {
 
             <Card title="My balances">
                 <div className="balanceGrid">
-                  <div><span>PTO</span><strong>{balanceDays(selectedEmployee, "PTO")} day(s)</strong></div>
+                  <div><span>PTO</span><strong>{ptoAvailabilityText(selectedEmployee, balanceDays(selectedEmployee, "PTO"))}</strong></div>
                   {showSickBalanceForCountry(selectedEmployee.country) && (
                     <div><span>Sick</span><strong>{balanceDays(selectedEmployee, "Sick Leave")} day(s)</strong></div>
                   )}
@@ -21935,8 +21937,8 @@ if (startupLoading) {
                 <div className="requestPreview">
                   <Info label="Request Type" value={newRequest.type} />
                   <Info label="Requested" value={`${requestPreview.requestedHours} day(s)`} />
-                  <Info label="Current Balance" value={requestPreview.impactsBalance ? `${requestPreview.currentBalance} day(s)` : "N/A"} />
-                  <Info label="After Approval" value={requestPreview.impactsBalance ? `${requestPreview.projectedBalance} day(s)` : "No deduction"} />
+                  <Info label="Current Balance" value={requestPreview.impactsBalance ? (String(newRequest.type).startsWith("PTO") ? ptoAvailabilityText(requestEmployee, requestPreview.currentBalance) : `${requestPreview.currentBalance} day(s)`) : "N/A"} />
+                  <Info label="After Approval" value={requestPreview.impactsBalance ? (String(newRequest.type).startsWith("PTO") ? ptoAvailabilityText(requestEmployee, requestPreview.projectedBalance) : `${requestPreview.projectedBalance} day(s)`) : "No deduction"} />
                 </div>
                 <FormGrid>
                   <select value={newRequest.type} onChange={(e) => setNewRequest({ ...newRequest, type: e.target.value })}>{REQUEST_TYPE_OPTIONS.map((x) => <option key={x}>{x}</option>)}</select>
@@ -22802,7 +22804,7 @@ return (
               <div>
                 <small>Available</small>
                 <strong style={{ display: "block" }}>
-                  {available} day(s)
+                  {ptoAvailabilityText(employee, available)}
                 </strong>
               </div>
             </div>
