@@ -1,0 +1,91 @@
+/* Secure workspace uses existing Magnemite enterprise design tokens. */
+.mgSecureShell{min-height:100vh;display:grid;grid-template-columns:250px minmax(0,1fr);background:var(--mg-background);color:var(--mg-text)}
+.mgSecureShell.mgSecureCollapsed{grid-template-columns:76px minmax(0,1fr)}
+.mgSecureShell .sidebar{padding:20px 14px;display:flex;flex-direction:column;gap:20px;min-height:100vh}
+.mgSecureShell .logoWrap,.mgSecureLogin .logoWrap{display:flex;gap:10px;align-items:center}
+.mgSecureShell .logoWrap img,.mgSecureLogin .logoWrap img{width:44px;height:44px;background:white;object-fit:contain;border-radius:8px;padding:4px}
+.mgSecureShell .logoWrap strong,.mgSecureLogin .logoWrap strong{display:block;font-size:17px}
+.mgSecureShell .logoWrap span,.mgSecureLogin .logoWrap span{display:block;font-size:11px;opacity:.8}
+.mgSecureShell nav{display:grid;gap:5px}
+.mgSecureShell nav button,.mgSecureShell .sessionBox button{display:flex;align-items:center;gap:10px;color:white;background:transparent;border:0;text-align:left;padding:10px;cursor:pointer}
+.mgSecureShell .sessionBox{margin-top:auto;display:grid;gap:5px;font-size:12px}
+.mgSecureShell .syncBox{display:flex;gap:8px;font-size:12px;align-items:center;color:#bfe0d2}
+.mgSecureCollapsed .sidebar nav button span,.mgSecureCollapsed .logoWrap div,.mgSecureCollapsed .sessionBox>span,.mgSecureCollapsed .sessionBox>strong,.mgSecureCollapsed .sessionBox>small,.mgSecureCollapsed .sessionBox button span,.mgSecureCollapsed .syncBox span{display:none}
+.mgSecureShell main{min-width:0;padding:24px}
+.mgSecureShell .topbar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center;border-radius:var(--mg-radius-lg);margin-bottom:18px}
+.mgSecureShell .mgSecureActions,.mgSecureFilters{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+.mgSecureShell .mgSecureActions button{display:flex;align-items:center;gap:6px}
+.mgSecureShell main button:not(.mgActionCard),.mgSecureShell main input:not([type=checkbox]),.mgSecureShell main select,.mgSecureShell main textarea,.mgSecureLogin input{border:1px solid var(--mg-border);border-radius:8px;padding:9px 12px;background:white;min-height:36px}
+.mgSecureShell main button.primary,.mgSecurePrimary{background:var(--mg-brand-800)!important;color:white;border:1px solid var(--mg-brand-800)!important;border-radius:8px;padding:10px 16px;cursor:pointer}
+.mgSecureShell .mgSecureCard{margin:0 0 16px}.mgSecureShell .mgSecureCard header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mgSecureTag{font-size:12px;color:var(--mg-muted)}
+.mgSecureMetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px}
+.mgSecureMetrics>div{padding:18px;background:white;border:1px solid var(--mg-border);border-radius:12px;display:grid;gap:8px}
+.mgSecureMetrics span,.mgSecureFilters label{font-size:12px;color:var(--mg-muted)}
+.mgSecureMetrics strong{font-size:22px;color:var(--mg-brand-800)}.mgSecureFilters label{display:grid;gap:4px}
+.mgSecureTable{overflow-x:auto;margin-top:12px}.mgSecureTable table{width:100%;border-collapse:collapse}.mgSecureTable td,.mgSecureTable th{text-align:left;padding:10px;border-bottom:1px solid var(--mg-border)}
+.mgSecureNotice{padding:12px;border:1px solid var(--mg-border);background:white;border-radius:8px;margin:12px 0}
+.mgSecureLogin{min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at top left,#dcefe7,#f5f7f6 65%);padding:20px;color:var(--mg-text)}
+.mgSecureLoginCard{width:min(440px,100%);background:white;border:1px solid var(--mg-border);border-radius:20px;padding:30px;display:grid;gap:16px;box-shadow:0 16px 48px #062f2b12}
+.mgSecureLoginCard h1{font-size:28px;font-weight:650}.mgSecureLoginCard p{color:var(--mg-muted);font-size:14px}.mgSecureLoginCard label{display:grid;gap:6px;font-size:13px}
+@media(max-width:800px){.mgSecureShell,.mgSecureShell.mgSecureCollapsed{grid-template-columns:1fr}.mgSecureShell .sidebar{min-height:auto;padding:12px}.mgSecureShell nav{grid-template-columns:repeat(2,minmax(0,1fr))}.mgSecureShell .sessionBox{margin-top:0}.mgSecureShell main{padding:12px}.mgSecureMetrics{grid-template-columns:1fr}.mgSecureCollapsed .sidebar nav{display:none}}
+
+.mgSecureShell .enterpriseFilters .mgSecureFilters{padding:12px;border-top:1px solid var(--mg-border)}
+.mgFloorGroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:12px 0}.mgFloorGroups>div{border:1px solid var(--mg-border);border-radius:10px;padding:12px;display:flex;flex-direction:column;align-items:flex-start;gap:7px}.mgFloorActive,.mgFloorIdle,.mgFloorReview{display:inline-block;padding:4px 8px;border-radius:6px;font-size:12px;font-weight:600}.mgFloorActive{background:#e1f2e9;color:#16734d}.mgFloorIdle{background:#edf0f1;color:#46545b}.mgFloorReview{background:#fff0d8;color:#865500}
+
+/* Pilot is lazy-loaded without enterprise token definitions. Provide visible fallbacks. */
+.mgSecureLogin{--mg-brand-800:#145548;--mg-border:#bccdc7;--mg-muted:#475569;--mg-text:#172b27}.mgSecureLoginCard form{display:grid;gap:12px}.mgSecureLoginCard input{width:100%;color:#172b27}.mgSecureLoginCard button:not(.mgSecurePrimary){color:#145548;border:1px solid #bccdc7;border-radius:8px;padding:9px 12px}.mgSecureLoginCard button:disabled{opacity:.6;cursor:not-allowed}.mgSecureLoginCard [role=alert]{color:#991b1b}
+
+/* ---- V2 go-live polish (2026-12-18): visual only, no behaviour change. ---- */
+.mgSecureShell,.mgSecureLogin{font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.mgSecureShell{background:#f3f6f5}
+.mgSecureShell main{padding:28px 32px;max-width:1440px}
+.mgSecureShell .topbar{padding:4px 0 8px;border-bottom:1px solid var(--mg-border);margin-bottom:22px}
+.mgSecureShell .topbar h1{font-size:24px;font-weight:650;letter-spacing:-.01em;color:var(--mg-brand-950)}
+.mgSecureShell .topbar p{color:var(--mg-muted);font-size:14px;margin-top:2px}
+/* Sidebar: calmer contrast, clear current page */
+.mgSecureShell .sidebar{background:linear-gradient(180deg,#073d37,#062f2b)}
+.mgSecureShell nav button{border-radius:10px;font-size:14px;color:#d7e9e2;transition:background .15s,color .15s}
+.mgSecureShell nav button:hover:not(:disabled){background:#ffffff14;color:#fff}
+.mgSecureShell nav button.active,.mgSecureShell nav button[aria-current=page]{background:#ffffff1f;color:#fff;box-shadow:inset 3px 0 0 var(--mg-brand-accent,#80c050)}
+.mgSecureShell nav button:disabled{opacity:.55;cursor:not-allowed}
+/* Cards and metrics */
+.mgSecureShell .card,.mgSecureShell .mgSecureCard{border-radius:14px;border:1px solid var(--mg-border);box-shadow:0 1px 2px #062f2b0a,0 6px 20px #062f2b08;padding:20px}
+.mgSecureShell .mgSecureCard h2,.mgSecureShell .card h2{font-size:17px;font-weight:620;color:var(--mg-brand-950)}
+.mgSecureMetrics{gap:16px}
+.mgSecureMetrics>div{border-radius:14px;padding:20px;box-shadow:0 1px 2px #062f2b0a}
+.mgSecureMetrics span{font-size:13px;text-transform:none}
+.mgSecureMetrics strong{font-size:26px;font-weight:650;line-height:1.2}
+.mgSecureTag{display:inline-block;padding:3px 10px;border-radius:999px;background:#eef4f2;color:var(--mg-brand-800);font-size:12px;font-weight:550}
+/* Tables: easier scanning */
+.mgSecureTable{border:1px solid var(--mg-border);border-radius:12px;background:#fff}
+.mgSecureTable th{position:sticky;top:0;background:#f7faf9;font-size:12px;font-weight:600;color:var(--mg-muted);text-transform:uppercase;letter-spacing:.03em}
+.mgSecureTable td,.mgSecureTable th{padding:12px 14px}
+.mgSecureTable tbody tr:nth-child(even) td{background:#fafcfb}
+.mgSecureTable tbody tr:hover td{background:#eef6f3}
+.mgSecureTable tbody tr:last-child td{border-bottom:0}
+/* Controls: bigger targets, visible focus */
+.mgSecureShell main button:not(.mgActionCard),.mgSecureShell main input:not([type=checkbox]),.mgSecureShell main select,.mgSecureShell main textarea,.mgSecureLogin input{min-height:40px;border-radius:10px;font-size:15px}
+.mgSecureShell main button:not(.mgActionCard):hover:not(:disabled){border-color:var(--mg-brand-600,#18a080)}
+.mgSecureShell main button.primary,.mgSecurePrimary{min-height:44px;border-radius:10px;font-weight:600;font-size:15px;transition:filter .15s}
+.mgSecureShell main button.primary:hover:not(:disabled),.mgSecurePrimary:hover:not(:disabled){filter:brightness(1.12)}
+.mgSecureShell :focus-visible,.mgSecureLogin :focus-visible{outline:3px solid #18a08066;outline-offset:2px}
+.mgSecureShell button:disabled{opacity:.55;cursor:not-allowed}
+/* Notices */
+.mgSecureNotice{border-radius:10px;border-left:4px solid var(--mg-brand-600,#18a080);background:#f2f9f6;padding:12px 14px}
+.mgSecureLoginCard [role=alert].mgSecureNotice{border-left-color:#b42318;background:#fdf3f2;color:#8a1c13}
+/* Sign-in and first-login screens */
+.mgSecureLogin{background:radial-gradient(1200px 600px at 0% 0%,#d9eee6,transparent 60%),radial-gradient(900px 500px at 100% 100%,#e9f4ee,transparent 60%),#f5f7f6}
+.mgSecureLoginCard{padding:36px;gap:18px;border-radius:22px}
+.mgSecureLoginCard h1{font-size:26px;color:#062f2b;letter-spacing:-.01em}
+.mgSecureLoginCard p{font-size:15px;line-height:1.5}
+.mgSecureLoginCard label{font-size:14px;font-weight:550;color:#172b27}
+.mgSecureLoginCard input{padding:11px 14px}
+.mgSecureLink{background:none!important;border:0!important;color:#145548!important;text-decoration:underline;justify-self:center;padding:4px!important;min-height:0!important;cursor:pointer}
+.mgPwRules{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13px;color:#52665e}
+.mgPwRules li{padding-left:22px;position:relative}
+.mgPwRules li::before{content:"○";position:absolute;left:2px;color:#9aaba5}
+.mgPwRules li.ok{color:#16734d}
+.mgPwRules li.ok::before{content:"✓";color:#16734d;font-weight:700}
+@media(max-width:800px){.mgSecureShell main{padding:16px}.mgSecureLoginCard{padding:26px 22px}.mgSecureShell .topbar h1{font-size:21px}}
+@media(prefers-reduced-motion:reduce){.mgSecureShell *,.mgSecureLogin *{transition:none!important}}

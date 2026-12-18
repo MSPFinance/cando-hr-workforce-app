@@ -1,0 +1,822 @@
+/* Magnemite Enterprise — Design System v1 */
+
+:root {
+  --mg-brand-950: #062F2B;
+  --mg-brand-900: #073D37;
+  --mg-brand-800: #04504A;
+  --mg-brand-600: #18A080;
+  --mg-brand-accent: #80C050;
+
+  --mg-background: #F5F7F6;
+  --mg-surface: #FFFFFF;
+  --mg-border: #DCE5E1;
+  --mg-text: #172B26;
+  --mg-muted: #52665E;
+
+  --mg-success: #16734D;
+  --mg-warning: #946200;
+  --mg-danger: #B42318;
+
+  --mg-radius-sm: 6px;
+  --mg-radius-md: 10px;
+  --mg-radius-lg: 14px;
+
+  --mg-font: "Geist Variable", Geist,
+    Inter, system-ui, sans-serif;
+}
+
+body {
+  font-family: var(--mg-font);
+  background: var(--mg-background);
+}
+
+.app.enterprise-v1 {
+  font-family: var(--mg-font);
+  background: var(--mg-background);
+  color: var(--mg-text);
+  font-size: 14px;
+}
+
+.app.enterprise-v1 .sidebar {
+  background: var(--mg-brand-950);
+  color: #FFFFFF;
+  border-right: 1px solid var(--mg-brand-900);
+  box-shadow: none;
+}
+
+.app.enterprise-v1 .sidebar button,
+.app.enterprise-v1 .sidebar a {
+  border-radius: var(--mg-radius-sm);
+}
+
+.app.enterprise-v1 .sidebar button:hover,
+.app.enterprise-v1 .sidebar a:hover {
+  background: var(--mg-brand-900);
+  color: #FFFFFF;
+}
+
+.app.enterprise-v1 .sidebar button.active,
+.app.enterprise-v1 .sidebar a.active,
+.app.enterprise-v1 .sidebar [aria-current="page"] {
+  background: var(--mg-brand-800);
+  color: #FFFFFF;
+}
+
+.app.enterprise-v1 .topbar {
+  background: var(--mg-surface);
+  border-bottom: 1px solid var(--mg-border);
+  box-shadow: none;
+}
+
+.app.enterprise-v1 .card {
+  background: var(--mg-surface);
+  border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-lg);
+  box-shadow: none;
+}
+
+.app.enterprise-v1 .card > header {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--mg-border);
+  margin-bottom: 16px;
+}
+
+.app.enterprise-v1 .card h2 {
+  color: var(--mg-text);
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.app.enterprise-v1 .info {
+  border-radius: var(--mg-radius-md);
+}
+
+.app.enterprise-v1 .info span {
+  font-size: 12px;
+  color: var(--mg-muted);
+}
+
+.app.enterprise-v1 .info strong {
+  color: var(--mg-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.app.enterprise-v1 button,
+.app.enterprise-v1 input,
+.app.enterprise-v1 select,
+.app.enterprise-v1 textarea {
+  font-family: inherit;
+}
+
+.app.enterprise-v1 input,
+.app.enterprise-v1 select,
+.app.enterprise-v1 textarea {
+  border-radius: var(--mg-radius-sm);
+  border-color: var(--mg-border);
+}
+
+.app.enterprise-v1 button.primary {
+  background: var(--mg-brand-800);
+  border-color: var(--mg-brand-800);
+  color: #FFFFFF;
+  border-radius: var(--mg-radius-sm);
+  box-shadow: none;
+}
+
+.app.enterprise-v1 button.primary:hover:not(:disabled) {
+  background: var(--mg-brand-900);
+}
+
+.app.enterprise-v1 button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.app.enterprise-v1 :is(
+  button, input, select, textarea, a
+):focus-visible {
+  outline: 3px solid var(--mg-brand-600);
+  outline-offset: 2px;
+}
+
+.app.enterprise-v1 table {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.app.enterprise-v1 th {
+  background: #EDF3F0;
+  color: var(--mg-text);
+  font-weight: 650;
+}
+
+.app.enterprise-v1 td {
+  border-bottom-color: var(--mg-border);
+}
+
+.app.enterprise-v1 tbody tr:hover {
+  background: #F3F8F5;
+}
+
+.app.enterprise-v1 .badge {
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.app.enterprise-v1 .helperText {
+  color: var(--mg-muted);
+  line-height: 1.6;
+}
+
+.app.enterprise-v1 .requestPreview {
+  border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-md);
+  background: #F7FAF8;
+}
+
+@media (max-width: 768px) {
+  .app.enterprise-v1 button,
+  .app.enterprise-v1 input,
+  .app.enterprise-v1 select {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app.enterprise-v1 *,
+  .app.enterprise-v1 *::before,
+  .app.enterprise-v1 *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ENTERPRISE_LAYOUT_V2 */
+
+.app.enterprise-v2 .topbar h1 {
+  font-size: clamp(23px, 2vw, 30px);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 1.25;
+}
+
+.app.enterprise-v2 .topbar p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--mg-muted);
+}
+
+.app.enterprise-v2 .sidebar nav button {
+  min-height: 40px;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.app.enterprise-v2 .sidebar nav button.active {
+  border-left: 3px solid var(--mg-brand-accent);
+}
+
+.app.enterprise-v2 .enterpriseActions {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.app.enterprise-v2 .enterpriseActions summary {
+  cursor: pointer;
+  padding: 10px 14px;
+  background: var(--mg-surface);
+  border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-md);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.app.enterprise-v2 .enterpriseActions[open] .topActions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 240px;
+  max-width: 80vw;
+  padding: 10px;
+  gap: 6px;
+  z-index: 50;
+  background: var(--mg-surface);
+  border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-md);
+  box-shadow: 0 12px 32px #062F2B18;
+}
+
+.app.enterprise-v2 .enterpriseActions button {
+  justify-content: flex-start;
+  min-height: 36px;
+  font-size: 12px;
+}
+
+.app.enterprise-v2 .enterpriseActions summary:focus-visible {
+  outline: 3px solid var(--mg-brand-600);
+  outline-offset: 2px;
+}
+
+.app.enterprise-v2 table {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.app.enterprise-v2 th {
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.app.enterprise-v2 td {
+  font-size: 13px;
+}
+
+.app.enterprise-v2 .card h2 {
+  font-size: 17px;
+}
+
+
+/* ENTERPRISE_LAYOUT_V3 */
+
+.app.enterprise-v3 .enterpriseEnvironment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: #FFF8E7;
+  color: #754D00;
+  border: 1px solid #EBD8A8;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.app.enterprise-v3 .topbar {
+  padding: 20px;
+}
+
+.app.enterprise-v3 .topbar h1 {
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+
+.app.enterprise-v3 .card {
+  padding: 18px;
+}
+
+.app.enterprise-v3 .sidebar nav button {
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.app.enterprise-v3 .sidebar nav {
+  gap: 5px;
+}
+
+.app.enterprise-v3 table {
+  font-size: 14px;
+  width: 100%;
+}
+
+.app.enterprise-v3 td {
+  font-size: 13px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.app.enterprise-v3 th {
+  font-size: 12px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.app.enterprise-v3 .formGrid {
+  gap: 12px;
+}
+
+.app.enterprise-v3 .formGrid input,
+.app.enterprise-v3 .formGrid select {
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.app.enterprise-v3 .info {
+  padding: 14px;
+}
+
+.app.enterprise-v3 .info strong {
+  font-weight: 650;
+}
+
+@media (max-width: 768px) {
+  .app.enterprise-v3 .topbar,
+  .app.enterprise-v3 .card {
+    padding: 12px;
+  }
+
+  .app.enterprise-v3 .enterpriseEnvironment {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+
+
+/* ENTERPRISE_PACKAGE_C1 */
+
+.app.enterprise-v3 .enterpriseFilters {
+  background: var(--mg-surface);
+  border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-md);
+  margin-bottom: 16px;
+}
+
+.app.enterprise-v3 .enterpriseFilters summary {
+  padding: 14px 18px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.app.enterprise-v3 .enterpriseFilters summary span {
+  float: right;
+  color: var(--mg-muted);
+  font-size: 12px;
+}
+
+.app.enterprise-v3 .enterpriseFilters .filterPanel {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--mg-border);
+  border-radius: 0 0 10px 10px;
+}
+
+.app.enterprise-v3 .enterpriseFilters summary:focus-visible {
+  outline: 3px solid var(--mg-brand-600);
+  outline-offset: 2px;
+}
+
+.app.enterprise-v3 .sidebar nav button {
+  text-align: left;
+}
+
+
+/* ENTERPRISE_OPERATIONAL_CENTER_V1 */
+
+.mgOperationalCenter {
+  padding: 20px;
+  margin: 0 0 16px;
+  background: #FFFFFF;
+  border: 1px solid var(--mg-border);
+  border-radius: var(--mg-radius-lg);
+}
+
+.mgSectionHeading h2 {
+  font-size: 19px;
+  font-weight: 650;
+  color: var(--mg-text);
+  margin: 0 0 5px;
+}
+
+.mgSectionHeading p {
+  color: var(--mg-muted);
+  font-size: 13px;
+  margin: 0 0 18px;
+}
+
+.mgActionGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.app.enterprise-v3 .mgActionCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 10px;
+  min-height: 170px;
+  padding: 16px;
+  color: var(--mg-text);
+  background: #F7FAF9;
+  border: 1px solid var(--mg-border);
+  border-radius: 12px;
+  box-shadow: none;
+  white-space: normal;
+}
+
+.app.enterprise-v3 .mgActionCard:hover {
+  border-color: var(--mg-brand-600);
+  background: #EDF6F1;
+}
+
+.mgActionTop {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--mg-brand-800);
+}
+
+.mgActionIndex {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: #DDEFE8;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.mgActionCard strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.mgActionValue {
+  font-size: 28px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--mg-brand-800);
+}
+
+.mgActionDescription {
+  font-size: 12px;
+  color: var(--mg-muted);
+  line-height: 1.5;
+}
+
+.mgActionLink {
+  margin-top: auto;
+  color: var(--mg-brand-800);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.mgActionFootnote {
+  display: block;
+  margin-top: 12px;
+  color: var(--mg-muted);
+  font-size: 11px;
+}
+
+@media (max-width: 1100px) {
+  .mgActionGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 540px) {
+  .mgActionGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* ENTERPRISE_PAYROLL360_V1 */
+
+.mgPayroll360Modal {
+  width: min(1380px, 96vw) !important;
+  max-height: 92vh !important;
+  overflow-y: auto !important;
+}
+
+.mgPayroll360 {
+  padding: 20px;
+  background: #F5F7F6;
+  min-width: 0;
+}
+
+.mgPayrollStatus {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+
+.mgPayrollStatus span {
+  font-weight: 600;
+  color: #52665E;
+}
+
+.mgPayrollMetrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mgPayrollMetric {
+  background: white;
+  border: 1px solid #DCE5E1;
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mgPayrollMetric span {
+  font-size: 12px;
+  color: #52665E;
+}
+
+.mgPayrollMetric strong {
+  font-size: 23px;
+  color: #04504A;
+  font-variant-numeric: tabular-nums;
+}
+
+.mgPayrollTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 18px;
+  padding-bottom: 12px;
+}
+
+.mgPayrollTabs button {
+  padding: 10px 14px;
+  border-radius: 7px;
+  background: #FFFFFF;
+  color: #172B26;
+  border: 1px solid #DCE5E1;
+}
+
+.mgPayrollTabs button.selected {
+  background: #04504A;
+  color: white;
+  border-color: #04504A;
+}
+
+.mgPayrollPanel {
+  background: white;
+  border: 1px solid #DCE5E1;
+  border-radius: 12px;
+  padding: 18px;
+}
+
+.mgPayrollPanel h3 {
+  font-size: 16px;
+  margin: 0 0 12px;
+}
+
+.mgPayrollOverviewGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.mgPayrollOverviewGrid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  background: #F5F7F6;
+  border-radius: 8px;
+}
+
+.mgPayrollOverviewGrid span {
+  font-size: 12px;
+  color: #52665E;
+}
+
+.mgPayrollOverviewGrid strong {
+  font-size: 22px;
+}
+
+.mgPayrollNote {
+  color: #52665E;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.mgPayrollTable {
+  overflow-x: auto;
+  margin-top: 12px;
+}
+
+.mgPayrollTable table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.mgPayrollTable th,
+.mgPayrollTable td {
+  padding: 12px;
+  text-align: left;
+  border-bottom: 1px solid #DCE5E1;
+  font-size: 13px;
+}
+
+.mgPayrollTable th {
+  background: #EDF3F0;
+  white-space: nowrap;
+}
+
+.mgPayrollTable td small {
+  display: block;
+  color: #52665E;
+}
+
+.mgPayrollRecord {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid #DCE5E1;
+  padding: 14px 0;
+}
+
+.mgPayrollRecord div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mgPayrollException {
+  border-left: 3px solid #946200;
+  background: #FFFBF1;
+  padding: 14px;
+  margin-bottom: 10px;
+  border-radius: 6px;
+}
+
+.mgPayrollException ul {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+
+.mgLegacyPayroll {
+  margin: 16px;
+}
+
+.mgLegacyPayroll summary {
+  cursor: pointer;
+  padding: 12px;
+  font-weight: 600;
+}
+
+@media (max-width: 800px) {
+  .mgPayrollMetrics,
+  .mgPayrollOverviewGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mgPayroll360 {
+    padding: 12px;
+  }
+
+  .mgPayrollRecord {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+
+/* ENTERPRISE_PAYROLL_STICKY_NAV_V1 */
+
+.mgPayroll360 .mgPayrollTabs {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: 12px 0;
+  background: #F5F7F6;
+  border-bottom: 1px solid #DCE5E1;
+}
+
+.mgPayroll360 .mgPayrollTable th {
+  font-weight: 600;
+}
+
+.mgPayroll360 .mgPayrollTabs button:focus-visible {
+  outline: 2px solid #087F73;
+  outline-offset: 2px;
+}
+
+
+/* Focus workspace */
+.app.enterprise-v3 .agentHero {background:var(--mg-surface);box-shadow:none;border-radius:14px;align-items:center;padding:22px;}
+.mgProfileDetails,.mgWeekDetails {margin-top:12px;}
+.mgProfileDetails summary,.mgWeekDetails summary {cursor:pointer;font-weight:600;padding:10px 0;}
+.mgWeekDetails {background:white;border:1px solid var(--mg-border);border-radius:12px;padding:4px 18px;}
+.app.enterprise-v3 .agentGrid {align-items:start;}
+.app.enterprise-v3 .agentActions button {min-height:46px;}
+.mgDraftPolicy {margin-bottom:16px;overflow-x:auto;}
+
+/* Internal beta: responsive operational workspace and keyboard access */
+.app.enterprise-v3 :is(button, input, select, textarea, summary, a):focus-visible {
+  outline: 3px solid #087F73;
+  outline-offset: 3px;
+}
+.app.enterprise-v3 :is(button, input, select, textarea) { max-width: 100%; }
+.app.enterprise-v3 .mgPayrollTable { overscroll-behavior-inline: contain; }
+.app.enterprise-v3 .mgPayrollTable th { position: sticky; top: 0; z-index: 1; }
+.app.enterprise-v3 .mgPayrollMetric { min-width: 0; overflow-wrap: anywhere; }
+.app.enterprise-v3 .mgActionCard { transition: background-color 120ms, border-color 120ms; }
+.app.enterprise-v3 .agentHero { gap: 16px; flex-wrap: wrap; }
+.app.enterprise-v3 .agentGrid > * { min-width: 0; }
+.app.enterprise-v3 .agentActions button:disabled { cursor: not-allowed; }
+@media (max-width: 540px) {
+  .app.enterprise-v3 .mgPayrollMetrics,
+  .app.enterprise-v3 .mgPayrollOverviewGrid { grid-template-columns: minmax(0, 1fr); }
+  .app.enterprise-v3 .mgPayrollStatus { align-items: flex-start; flex-direction: column; }
+  .app.enterprise-v3 .mgPayrollTabs button { flex: 1 1 140px; min-height: 44px; }
+  .app.enterprise-v3 .mgPayrollPanel { padding: 12px; }
+  .app.enterprise-v3 .mgActionCard { min-height: 140px; }
+  .app.enterprise-v3 .agentHero { padding: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app.enterprise-v3 .mgActionCard { transition: none; }
+}
+
+/* Enterprise responsive workspace: native browser zoom, no global scaling. */
+.app.enterprise-v3 { grid-template-columns: clamp(190px, 15vw, 238px) minmax(0, 1fr); }
+.app.enterprise-v3 > .sidebar { padding: 16px 12px; gap: 14px; min-width: 0; }
+.app.enterprise-v3 > main { padding: 16px clamp(12px, 1.35vw, 24px); min-width: 0; }
+.app.enterprise-v3 .topbar { padding: 14px 16px; gap: 12px; }
+.app.enterprise-v3 .grid > *, .app.enterprise-v3 .card { min-width: 0; max-width: 100%; }
+.app.enterprise-v3 .filterActions { flex-wrap: wrap; gap: 8px; }
+.app.enterprise-v3 .table { min-width: 0; max-width: 100%; overflow-x: auto; }
+.app.enterprise-v3 .mgTimeWorkspace { grid-template-columns: minmax(0,1fr); gap: 12px; }
+.app.enterprise-v3 .mgTimeEntryDisclosure { border: 1px solid var(--mg-border); border-radius: 10px; background: var(--mg-surface); min-width: 0; }
+.app.enterprise-v3 .mgTimeEntryDisclosure > summary { cursor: pointer; padding: 12px 16px; font-weight: 600; font-size: 14px; }
+.app.enterprise-v3 .mgTimeEntryDisclosure > .card { margin: 0; border: 0; border-top: 1px solid var(--mg-border); border-radius: 0 0 10px 10px; }
+.app.enterprise-v3 .mgTimeEntryDisclosure .formGrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); align-items: end; }
+.app.enterprise-v3 .mgTimeTableRegion { min-width: 0; max-width: 100%; }
+.app.enterprise-v3 .mgTimeTableRegion .table { max-height: 70vh; overflow: auto; overscroll-behavior: contain; }
+.app.enterprise-v3 .mgTimeTableRegion table { min-width: 1060px; table-layout: auto; }
+.app.enterprise-v3 .mgTimeTableRegion th { position: sticky; top: 0; z-index: 2; white-space: nowrap; }
+.app.enterprise-v3 .mgTimeTableRegion :is(th,td) { padding: 8px 6px; font-size: 12px; }
+.app.enterprise-v3 .mgTimeTableRegion td :is(input,select,button) { font-size: 12px; padding: 6px; min-height: 32px; }
+.app.enterprise-v3 .mgTimeTableRegion td input[type=checkbox] { width: 17px; min-height: 17px; }
+.app.enterprise-v3 .mgTimeTableRegion td input[type=date] { width: 118px; }
+.app.enterprise-v3 .mgTimeTableRegion td input[type=time] { width: 96px; }
+.app.enterprise-v3 .mgTimeTableRegion td input:not([type]) { width: 120px; }
+.app.enterprise-v3 .mgTimeTableRegion td select { min-width: 105px; max-width: 155px; }
+@media (max-width: 1120px) {
+ .app.enterprise-v3 { grid-template-columns: minmax(0,1fr); }
+ .app.enterprise-v3 > .sidebar { position: static; min-height: auto; height: auto; }
+}
+@media (max-width: 640px) {
+ .app.enterprise-v3 > main { padding: 10px; }
+ .app.enterprise-v3 .mgTimeTableRegion td :is(input,select,button) { min-height: 44px; }
+}
+
+/* Dashboard focus: secondary panels closed by default; native disclosure controls. */
+.app.enterprise-v3 .mgDashboardDisclosure { margin:0 0 10px; min-width:0; }
+.app.enterprise-v3 .mgDashboardDisclosure > :is(.card,.mgOperationalCenter) { margin:0 !important; border:0; border-top:1px solid var(--mg-border); border-radius:0 0 10px 10px; box-shadow:none; }
+.app.enterprise-v3 .mgPreviewDisclosure { margin-bottom:10px; }
+.app.enterprise-v3 .mgPreviewDisclosure > summary { font-size:12px; }
+.app.enterprise-v3 .mgPreviewDisclosure > p { padding:0 16px 12px; margin:0; }
