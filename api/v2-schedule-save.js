@@ -9,8 +9,16 @@ const hm = (v) => { const m = String(v ?? "").trim().match(/^(\d{1,2}):(\d{2})/)
 const flag = (v) => (String(v ?? "").trim().toUpperCase() === "X" ? "X" : "OFF");
 
 async function script(base, params, f = fetch) {
-  const r = await f(`${base}?${new URLSearchParams(params)}`, { redirect: "follow" });
-  const text = await r.text();
+  const step = params.action === "updateRow" ? "writing the change" : "reading the sheet";
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 24000);
+  let r, text;
+  try {
+    r = await f(`${base}?${new URLSearchParams(params)}`, { redirect: "follow", signal: ac.signal });
+    text = await r.text();
+  } catch (e) {
+    throw new Error(e?.name === "AbortError" ? `The schedule sheet took too long while ${step}. V2 was not updated. Check that person's row in the sheet before trying again.` : `Couldn't reach the schedule sheet while ${step}.`);
+  } finally { clearTimeout(timer); }
   if (!r.ok) throw new Error(`The schedule sheet answered with status ${r.status}.`);
   try { return JSON.parse(text); } catch { throw new Error("The schedule sheet returned an unexpected answer (not data): " + text.replace(/\s+/g, " ").slice(0, 60)); }
 }
