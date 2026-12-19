@@ -8,7 +8,13 @@ export function createTransactionRecovery({verifyActor,send,refresh}){
   try{
    if(await verifyActor()!==entry.actor)throw Error("Transaction identity changed");
    if(!entry.confirmed){
-    await send(entry.kind,entry.input);
+    try{await send(entry.kind,entry.input);}
+    catch(e){
+     // The server answered with a refusal: the transaction was rolled back and nothing changed.
+     // Only an unanswered request (network loss) remains uncertain and needs reconciliation.
+     if(e?.code==="SERVER_REFUSED"&&pending===entry)pending=null;
+     throw e;
+    }
     entry.confirmed=true;
    }
    try{await refresh();}catch{return {status:"CONFIRMED_REFRESH_REQUIRED",message:entry.message};}

@@ -18,7 +18,10 @@ export function createOperationalClient(client,env){
  if(!client?.auth?.getUser||!client?.rpc)throw Error("Authenticated client required.");
  const safe={auth:{getUser:()=>client.auth.getUser()},rpc:(name,args)=>{if(name!=="magnemite_v2_workforce_profile")throw Error("Profile endpoint only");return client.rpc(name,args);}};
  async function verifiedProfile(){const p=await resolveWorkforceProfile(safe);if(mode==="production"){const {data,error}=await client.rpc("magnemite_v2_operational_release",{p_candidate:env.VITE_RELEASE_SHA});if(error||data?.enabled!==true||data?.candidate!==env.VITE_RELEASE_SHA||data?.employee_id!==p.employee_id)throw Error("Production release not authorized");}return p;}
- async function call(name,args){const p=await verifiedProfile();const {data,error}=await client.rpc(name,args);if(error||data==null)fail();return {p,data};}
+ // A PostgREST error with a SQLSTATE code means the database refused and rolled back the call.
+ // Anything else (no response, network failure, unexpected payload) stays uncertain.
+ const refused=error=>Object.assign(Error("Refused by server"),{code:"SERVER_REFUSED",detail:String(error?.message||"")});
+ async function call(name,args){const p=await verifiedProfile();const {data,error}=await client.rpc(name,args);if(error&&/^[0-9A-Z]{5}$/.test(String(error.code||"")))throw refused(error);if(error||data==null)fail();return {p,data};}
  // Manager tools: same authorization path, but the server's plain-language refusal is shown to the user.
  async function managerCall(name,args){const p=await verifiedProfile();const {data,error}=await client.rpc(name,args);if(error){const msg=String(error.message||"");throw Object.assign(Error(msg||"Not confirmed"),{code:"SERVER_REFUSED",detail:/^[A-Z][^\n]{3,200}$/.test(msg)&&!/permission denied|violates|syntax|relation|function/i.test(msg)?msg:"That action wasn't confirmed. Please refresh and try again."});}if(data==null)fail();return {p,data};}
  const hhmm=v=>typeof v==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
