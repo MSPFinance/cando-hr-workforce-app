@@ -19,6 +19,9 @@ export function createOperationalClient(client,env){
  const safe={auth:{getUser:()=>client.auth.getUser()},rpc:(name,args)=>{if(name!=="magnemite_v2_workforce_profile")throw Error("Profile endpoint only");return client.rpc(name,args);}};
  async function verifiedProfile(){const p=await resolveWorkforceProfile(safe);if(mode==="production"){const {data,error}=await client.rpc("magnemite_v2_operational_release",{p_candidate:env.VITE_RELEASE_SHA});if(error||data?.enabled!==true||data?.candidate!==env.VITE_RELEASE_SHA||data?.employee_id!==p.employee_id)throw Error("Production release not authorized");}return p;}
  async function call(name,args){const p=await verifiedProfile();const {data,error}=await client.rpc(name,args);if(error||data==null)fail();return {p,data};}
+ // Manager tools: same authorization path, but the server's plain-language refusal is shown to the user.
+ async function managerCall(name,args){const p=await verifiedProfile();const {data,error}=await client.rpc(name,args);if(error){const msg=String(error.message||"");throw Object.assign(Error(msg||"Not confirmed"),{code:"SERVER_REFUSED",detail:/^[A-Z][^\n]{3,200}$/.test(msg)&&!/permission denied|violates|syntax|relation|function/i.test(msg)?msg:"That action wasn't confirmed. Please refresh and try again."});}if(data==null)fail();return {p,data};}
+ const hhmm=v=>typeof v==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
  return Object.freeze({
  profile:verifiedProfile,
  async workspace(module,start,end){
@@ -59,6 +62,22 @@ export function createOperationalClient(client,env){
  const {data}=await call("magnemite_v2_apply_correction",{p_event:eventId,p_authorization:authorization});
  if(data.id!==logId||data.approval_status!=="Pending Approval"||!Number.isFinite(data.duration_minutes)||data.duration_minutes<=0||!data.edited_at)fail();
  return data;
+ },
+ async teamTime({employee=null,start,end}){
+ if(!validRange(start,end)||(employee!==null&&(typeof employee!=="string"||!employee)))fail();
+ const {p,data}=await managerCall("magnemite_v2_team_time",{p_employee:employee,p_start:start,p_end:end});
+ if(data.employee_id!==p.employee_id||!Array.isArray(data.rows)||data.rows.some(r=>!uuid(r.id)))fail();
+ return {...data,rows:data.rows.slice(0,500)};
+ },
+ async managerTimeSave({eventId,log=null,employee,date,category,sub=null,start,end,note=null,approval,expected=null}){
+ if(!uuid(eventId)||(log!==null&&!uuid(log))||typeof employee!=="string"||!employee||!validDate(date)||typeof category!=="string"||!hhmm(start)||!hhmm(end)||!["Pending","Approved","Denied"].includes(approval))fail();
+ const {data}=await managerCall("magnemite_v2_manager_time_save",{p_event:eventId,p_log:log,p_employee:employee,p_date:date,p_category:category,p_sub:sub,p_start:start,p_end:end,p_note:note,p_approval:approval,p_expected_edit:expected});
+ if(!uuid(data.id)||data.approval_status!==approval)fail();return data;
+ },
+ async managerEndShift({eventId,employee,open}){
+ if(!uuid(eventId)||typeof employee!=="string"||!employee||!uuid(open))fail();
+ const {data}=await managerCall("magnemite_v2_manager_end_shift",{p_event:eventId,p_employee:employee,p_open:open});
+ if(data.id!==open||!data.clock_out)fail();return data;
  },
  async state(){
  const {p,data}=await call("magnemite_v2_operational_state",{});

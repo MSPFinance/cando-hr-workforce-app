@@ -89,3 +89,89 @@
 .mgPwRules li.ok::before{content:"✓";color:#16734d;font-weight:700}
 @media(max-width:800px){.mgSecureShell main{padding:16px}.mgSecureLoginCard{padding:26px 22px}.mgSecureShell .topbar h1{font-size:21px}}
 @media(prefers-reduced-motion:reduce){.mgSecureShell *,.mgSecureLogin *{transition:none!important}}
+
+/* ---- One-page "My day" home (2026-12-18) ---- */
+.mgDay{display:grid;gap:18px}
+.mgDayHero{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:24px 26px;border-radius:16px;background:linear-gradient(135deg,#eef7f3,#f8fbfa);border:1px solid var(--mg-border)}
+.mgDayHero h2{font-size:28px;font-weight:700;color:#062f2b;margin:2px 0}
+.mgDayHero p{color:var(--mg-muted);margin:0}
+.mgEyebrow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:#16734d}
+.mgShiftBox{background:#fff;border:1px solid var(--mg-border);border-radius:14px;padding:14px 20px;min-width:220px;display:grid;gap:2px;text-align:left}
+.mgShiftBox strong{font-size:24px;color:#062f2b}
+.mgShiftBox small{color:var(--mg-muted)}
+.mgDayGrid{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}
+.mgDayGrid>section{margin:0}
+.mgDayGrid header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.mgStatusPill{background:#e7f5ee;color:#145548;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600}
+.mgTimer{display:grid;justify-items:center;gap:2px;padding:16px;border-radius:12px;background:#f5f8f7;margin-bottom:14px}
+.mgTimer span{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mg-muted)}
+.mgTimer strong{font-size:38px;font-weight:700;color:#062f2b;font-variant-numeric:tabular-nums}
+.mgTimer small{color:var(--mg-muted)}
+.mgClockButtons{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mgSecureShell main button.mgBig{min-height:52px;font-size:16px;font-weight:650;border-radius:12px}
+.mgSecureShell main button.mgEnd:not(:disabled){border:1.5px solid #b42318;color:#b42318;background:#fff}
+.mgSecureShell main button.mgEnd:not(:disabled):hover{background:#fdf3f2}
+.mgStatusRow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-top:16px;padding-top:16px;border-top:1px dashed var(--mg-border)}
+.mgStatusRow label,.mgLeaveForm label{display:grid;gap:4px;font-size:13px;font-weight:550;color:#172b27;flex:1 1 170px}
+.mgStatusRow .mgWide,.mgLeaveForm .mgWide{flex-basis:100%;grid-column:1/-1}
+.mgStatusRow select,.mgStatusRow input,.mgLeaveForm select,.mgLeaveForm input:not([type=checkbox]){border:1px solid var(--mg-border);padding:8px 10px;background:#fff}
+.mgBalanceGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.mgBalanceGrid>div{background:#f5f8f7;border-radius:12px;padding:14px;display:grid;gap:2px}
+.mgBalanceGrid span{font-size:12px;font-weight:600;color:var(--mg-muted);text-transform:uppercase;letter-spacing:.05em}
+.mgBalanceGrid strong{font-size:28px;color:#062f2b;line-height:1.1}
+.mgBalanceGrid small{color:var(--mg-muted)}
+.mgSecureShell main button.mgApprovalsLink{margin-top:14px;width:100%;text-align:left;background:#fff8e6;border:1px solid #f1d58a;color:#7a5200;font-weight:600}
+.mgLeaveForm fieldset{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;border:0;padding:0;margin:0}
+.mgLeaveForm .mgCheck{display:flex;align-items:center;gap:8px;font-weight:500;align-self:end}
+.mgLeaveSummary{display:flex;flex-wrap:wrap;gap:16px;margin:14px 0;padding:10px 14px;border-radius:10px;background:#f5f8f7;font-size:14px}
+.mgNeg{color:#b42318}
+.mgActivityList{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.mgActivityList li{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--mg-border);border-radius:10px}
+.mgActivityList li div{display:grid;flex:1}
+.mgActivityList small{color:var(--mg-muted)}
+.mgActivityList em{font-style:normal;font-size:12px;color:var(--mg-muted)}
+.mgDot{width:10px;height:10px;border-radius:50%;background:#18a080;flex:none}
+.mgDot[data-cat=Break],.mgDot[data-cat=Lunch],.mgDot[data-cat=Bathroom]{background:#e0a100}
+.mgDot[data-cat="System Issue"]{background:#b42318}
+.mgDot[data-cat=Meeting],.mgDot[data-cat=Training],.mgDot[data-cat=Coaching]{background:#5b6ee1}
+.mgDot[data-cat=Overtime]{background:#8e44ad}
+.mgNavGroup{display:grid;gap:2px;margin-bottom:10px}
+.mgNavLabel{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#9cc7b8;padding:10px 12px 4px}
+.mgNavCount{margin-left:auto;background:#f1d58a;color:#4a3300;border-radius:999px;padding:0 8px;font-size:12px}
+@media(max-width:1000px){.mgDayGrid{grid-template-columns:1fr}.mgLeaveForm fieldset{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.mgDayHero{flex-direction:column;align-items:flex-start}.mgClockButtons,.mgLeaveForm fieldset{grid-template-columns:1fr}.mgBalanceGrid strong{font-size:22px}}
+
+/* ---- Team time + Live floor (Phase 1) ---- */
+.mgHeaderButtons{display:flex;gap:8px}
+.mgInlineFilters{display:flex;flex-wrap:wrap;gap:12px;margin:4px 0 14px}
+.mgInlineFilters label{display:grid;gap:4px;font-size:13px;font-weight:550;flex:1 1 150px}
+.mgInlineFilters input,.mgInlineFilters select{border:1px solid var(--mg-border);padding:8px 10px;background:#fff}
+.mgError{border-left-color:#b42318!important;background:#fdf3f2!important;color:#8a1c13}
+.mgBulkBar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:6px 0 10px}
+.mgBulkBar span{margin-right:auto;color:var(--mg-muted);font-size:14px}
+.mgSub{display:block;color:var(--mg-muted);font-size:12px}
+.mgStatus{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
+.mgStatus.ok{background:#e7f5ee;color:#16734d}.mgStatus.no{background:#fdecea;color:#b42318}.mgStatus.wait{background:#fff6df;color:#7a5200}
+.mgOpenPill{background:#e8f0ff;color:#2848a8;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:600}
+.mgRowActions{white-space:nowrap;text-align:right}
+.mgSecureShell main .mgRowActions button{min-height:32px;padding:4px 12px;font-size:13px}
+.mgEditingRow td{background:#eef6f3!important}
+.mgEntryPanel{border:1px solid var(--mg-border);border-radius:12px;padding:16px;margin:0 0 14px;background:#fbfdfc}
+.mgEntryPanel h3{margin:0 0 10px;font-size:15px}
+.mgEntryForm fieldset{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;border:0;padding:0;margin:0}
+.mgEntryForm label{display:grid;gap:4px;font-size:13px;font-weight:550}
+.mgEntryForm .mgWide{grid-column:1/-1}
+.mgEntryForm input,.mgEntryForm select{border:1px solid var(--mg-border);padding:8px 10px;background:#fff}
+.mgFormButtons{display:flex;gap:10px;margin-top:12px}
+.mgFloorGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px}
+.mgFloorLob header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.mgFloorPills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.mgPill{border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;background:#f1f4f3}
+.mgPill.mg-alert{background:#fdecea;color:#b42318}.mgPill.mg-active{background:#e7f5ee;color:#16734d}.mgPill.mg-away{background:#fff6df;color:#7a5200}.mgPill.mg-idle{background:#eef0f2;color:#5b6670}
+.mgFloorBucket{border:1px solid var(--mg-border);border-radius:10px;margin-top:8px;background:#fff}
+.mgFloorBucket summary{cursor:pointer;padding:9px 12px;font-weight:600;display:flex;justify-content:space-between;list-style:none}
+.mgFloorBucket.mg-alert{border-left:4px solid #b42318}.mgFloorBucket.mg-active{border-left:4px solid #18a080}.mgFloorBucket.mg-away{border-left:4px solid #e0a100}.mgFloorBucket.mg-idle{border-left:4px solid #c3cbd1}
+.mgFloorBucket ul{list-style:none;margin:0;padding:0 12px 10px;display:grid;gap:6px}
+.mgFloorBucket li{display:flex;justify-content:space-between;gap:10px;font-size:14px;border-top:1px dashed var(--mg-border);padding-top:6px}
+.mgFloorBucket li small{color:var(--mg-muted)}
+@media(max-width:900px){.mgEntryForm fieldset{grid-template-columns:1fr 1fr}.mgFloorGrid{grid-template-columns:1fr}}
