@@ -72,6 +72,50 @@ export function createOperationalClient(client,env){
  if(data.employee_id!==p.employee_id||!Array.isArray(data.rows)||data.rows.some(r=>!uuid(r.id)))fail();
  return {...data,rows:data.rows.slice(0,500)};
  },
+ async employeeList(){const {p,data}=await managerCall("magnemite_v2_employee_list",{});if(data.employee_id!==p.employee_id||!Array.isArray(data.rows))fail();return data;},
+ async employeeSave({eventId,employee=null,version=null,name,email,lob,team,teamLeader,country,status,hire,role}){
+ if(!uuid(eventId)||typeof name!=="string"||typeof email!=="string"||(hire&&!validDate(hire)))fail();
+ const {data}=await managerCall("magnemite_v2_employee_save",{p_event:eventId,p_employee:employee,p_version:version,p_full_name:name,p_email:email,p_lob:lob||null,p_team:team||null,p_team_leader:teamLeader||null,p_country:country||null,p_status:status,p_hire_date:hire||null,p_role:role});
+ if(typeof data.employee_id!=="string")fail();return data;
+ },
+ async staffingRules(){const {p,data}=await managerCall("magnemite_v2_staffing_rules",{});if(data.employee_id!==p.employee_id||!Array.isArray(data.rows))fail();return data;},
+ async saveStaffingRule({eventId,lob,maxOut=null,minStaff=null}){if(!uuid(eventId)||typeof lob!=="string"||!lob)fail();const {data}=await managerCall("magnemite_v2_staffing_rule_save",{p_event:eventId,p_lob:lob,p_max_out:maxOut,p_min_staff:minStaff});return data;},
+ async leaveCalendar({start,end}){if(!validDate(start)||!validDate(end)||end<start)fail();const {p,data}=await managerCall("magnemite_v2_leave_calendar",{p_start:start,p_end:end});if(data.employee_id!==p.employee_id||!Array.isArray(data.rows))fail();return data;},
+ async report({start,end}){if(!validDate(start)||!validDate(end)||end<start)fail();const {p,data}=await managerCall("magnemite_v2_report",{p_start:start,p_end:end});if(data.employee_id!==p.employee_id||!Array.isArray(data.rows))fail();return data;},
+ async payrollDetail({start,end}){if(!validDate(start)||!validDate(end)||end<start)fail();const {p,data}=await managerCall("magnemite_v2_payroll_detail",{p_start:start,p_end:end});if(data.employee_id!==p.employee_id||!Array.isArray(data.rows))fail();return data;},
+ async scheduleCurrent({employee}){if(typeof employee!=="string"||!employee)fail();const {data}=await managerCall("magnemite_v2_schedule_current",{p_employee:employee});return data;},
+ async scheduleSave({eventId,employee,start,end,days,reason}){
+ if(!uuid(eventId)||typeof employee!=="string"||!employee)fail();
+ await verifiedProfile();
+ const {data:sess}=await client.auth.getSession();const token=sess?.session?.access_token;if(!token)throw Object.assign(Error("Sign in again"),{code:"SERVER_REFUSED",detail:"Sign in again."});
+ const r=await fetch("/api/v2-schedule-save",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({eventId,employee,start,end,days,reason})});
+ const body=await r.json().catch(()=>({}));
+ if(!r.ok)throw Object.assign(Error("refused"),{code:"SERVER_REFUSED",detail:String(body.error||"The schedule wasn't saved.")});
+ return body;
+ },
+ async scheduleSheetCheck(){await verifiedProfile();const {data:sess}=await client.auth.getSession();const r=await fetch("/api/v2-schedule-save",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+sess?.session?.access_token},body:JSON.stringify({check:true})});return r.json().catch(()=>({ok:false}));},
+ async teamSchedule({date}){
+ if(!validDate(date))fail();
+ const {p,data}=await managerCall("magnemite_v2_team_schedule",{p_date:date});
+ if(data.employee_id!==p.employee_id||!Array.isArray(data.rows))fail();
+ return data;
+ },
+ async teamTimeOff({start,end}){
+ if(!validDate(start)||!validDate(end)||end<start||(Date.parse(end)-Date.parse(start))/86400000>365)fail();
+ const {p,data}=await managerCall("magnemite_v2_team_time_off",{p_start:start,p_end:end});
+ if(data.employee_id!==p.employee_id||!Array.isArray(data.rows)||data.rows.some(r=>!uuid(r.id)))fail();
+ return {...data,rows:data.rows.slice(0,500)};
+ },
+ async decideTimeOff({eventId,request,version,decision,notes=null}){
+ if(!uuid(eventId)||!uuid(request)||typeof version!=="string"||!["Approved","Denied","Cancelled"].includes(decision))fail();
+ const {data}=await managerCall("magnemite_v2_decide_time_off",{p_event:eventId,p_request:request,p_version:version,p_decision:decision,p_notes:notes});
+ if(data.id!==request||data.status!==decision)fail();return data;
+ },
+ async submitTimeOffFor({eventId,employee,type,start,end,days=null,hours=null,reason}){
+ if(!uuid(eventId)||typeof employee!=="string"||!employee||!validDate(start)||!validDate(end)||typeof reason!=="string")fail();
+ const {data}=await managerCall("magnemite_v2_submit_time_off_for",{p_event:eventId,p_employee:employee,p_type:type,p_start:start,p_end:end,p_days:days,p_hours:hours,p_reason:reason});
+ if(!uuid(data.id)||data.status!=="Pending")fail();return data;
+ },
  async managerTimeSave({eventId,log=null,employee,date,category,sub=null,start,end,note=null,approval,expected=null}){
  if(!uuid(eventId)||(log!==null&&!uuid(log))||typeof employee!=="string"||!employee||!validDate(date)||typeof category!=="string"||!hhmm(start)||!hhmm(end)||!["Pending","Approved","Denied"].includes(approval))fail();
  const {data}=await managerCall("magnemite_v2_manager_time_save",{p_event:eventId,p_log:log,p_employee:employee,p_date:date,p_category:category,p_sub:sub,p_start:start,p_end:end,p_note:note,p_approval:approval,p_expected_edit:expected});

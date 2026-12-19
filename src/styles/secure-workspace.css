@@ -175,3 +175,7 @@
 .mgFloorBucket li{display:flex;justify-content:space-between;gap:10px;font-size:14px;border-top:1px dashed var(--mg-border);padding-top:6px}
 .mgFloorBucket li small{color:var(--mg-muted)}
 @media(max-width:900px){.mgEntryForm fieldset{grid-template-columns:1fr 1fr}.mgFloorGrid{grid-template-columns:1fr}}
+.mgDecision{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.mgDecision input{min-width:130px;border:1px solid var(--mg-border);padding:6px 8px}
+.mgSchedGrid td{white-space:nowrap;text-align:center}.mgSchedGrid td:first-child{text-align:left}.mgSchedOff{color:#7a8798;background:#f4f6f9}.mgSchedNone{color:#b3bcc8}
+.mgCalBad{background:#fdecec}.mgCalRisk{background:#fff7e0}.mgSecureCard h3{margin:18px 0 8px}.mgEntryForm small{color:#6b7684;font-weight:400}
+.mgDays{display:flex;gap:12px;flex-wrap:wrap;font-weight:500}.mgDays label{display:flex;gap:4px;align-items:center}

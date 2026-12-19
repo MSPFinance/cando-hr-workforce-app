@@ -1,0 +1,88 @@
+// Magnemite V2: permanent schedule edit that writes back to the Google Sheet (App_Schedules) and then to V2's database.
+// Authorization and validation happen in the database under the caller's own login. The sheet is verified after writing and restored if it doesn't match.
+import { createClient } from "@supabase/supabase-js";
+
+const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+const norm = (k) => String(k ?? "").trim().toLowerCase().replace(/\s+/g, "_");
+const hm = (v) => { const m = String(v ?? "").trim().match(/^(\d{1,2}):(\d{2})/); return m ? `${Number(m[1])}:${m[2]}` : ""; };
+const flag = (v) => (String(v ?? "").trim().toUpperCase() === "X" ? "X" : "OFF");
+
+async function script(base, params, f = fetch) {
+  const r = await f(`${base}?${new URLSearchParams(params)}`, { redirect: "follow" });
+  const text = await r.text();
+  try { return JSON.parse(text); } catch { throw new Error("The schedule sheet returned an unexpected answer."); }
+}
+function scheduleRows(all) {
+  const d = all?.data || all || {};
+  const hit = Object.keys(d).find((k) => ["schedules", "app_schedules"].includes(norm(k)));
+  return hit && Array.isArray(d[hit]) ? d[hit] : null;
+}
+function findRow(rows, id) {
+  for (const row of rows) {
+    const key = Object.keys(row).find((k) => norm(k) === "employee_id");
+    if (key && String(row[key]).trim() === id) return { row, idKey: key };
+  }
+  return null;
+}
+const same = (row, want) => {
+  const get = (name) => row[Object.keys(row).find((k) => norm(k) === name)];
+  if (hm(get("start_time_est")) !== want.start || hm(get("end_time_est")) !== want.end) return false;
+  return DAYS.every((d) => flag(get(d)) === want.days[d]);
+};
+
+export function makeHandler({ createClient: cc = createClient, fetchImpl = fetch } = {}) {
+  const script2 = (b, p) => script(b, p, fetchImpl);
+  return async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed." });
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const anon = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+  const sheet = process.env.GOOGLE_SCRIPT_URL;
+  if (!url || !anon || !sheet) return res.status(500).json({ error: "Schedule write-back isn't configured on the server." });
+  const token = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+  if (!token) return res.status(401).json({ error: "Sign in again." });
+  let body = req.body; if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = {}; } }
+  body = body && typeof body === "object" ? body : {};
+  const db = cc(url, anon, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
+
+  try {
+    if (body.check === true) {
+      const { data: u } = await db.auth.getUser(token);
+      if (!u?.user) return res.status(401).json({ error: "Sign in again." });
+      const rows = scheduleRows(await script2(sheet, { action: "getAll" }));
+      return res.status(200).json({ ok: !!rows, scheduleRows: rows ? rows.length : 0, columns: rows?.[0] ? Object.keys(rows[0]) : [] });
+    }
+    const { employee, start, end, days, reason, eventId } = body;
+    if (typeof employee !== "string" || typeof start !== "string" || typeof end !== "string" || typeof eventId !== "string") return res.status(400).json({ error: "Missing fields." });
+    const { data: prep, error: pe } = await db.rpc("magnemite_v2_schedule_prepare", { p_employee: employee, p_start: start, p_end: end, p_days: days });
+    if (pe || !prep) return res.status(pe?.code === "42501" ? 403 : 400).json({ error: pe?.message || "Not allowed." });
+    const want = { start: hm(prep.start), end: hm(prep.end), days: Object.fromEntries(DAYS.map((d) => [d, prep.days[d] ? "X" : "OFF"])) };
+
+    const before = scheduleRows(await script2(sheet, { action: "getAll" }));
+    if (!before) return res.status(502).json({ error: "Couldn't read the schedule sheet. Nothing was changed." });
+    const found = findRow(before, employee);
+    if (!found) return res.status(409).json({ error: "This person has no row in the schedule sheet. Add them to App_Schedules first. Nothing was changed." });
+    const old = { ...found.row };
+    const keyOf = (name) => Object.keys(old).find((k) => norm(k) === name);
+    const payload = { [keyOf("start_time_est") || "start_time_est"]: want.start, [keyOf("end_time_est") || "end_time_est"]: want.end };
+    for (const d of DAYS) payload[keyOf(d) || d] = want.days[d];
+
+    const w = await script2(sheet, { action: "updateRow", tab: "App_Schedules", idColumn: found.idKey, idValue: employee, payload: JSON.stringify(payload) });
+    if (!w?.success) return res.status(502).json({ error: "The schedule sheet refused the change. Nothing was changed." });
+    const afterRows = scheduleRows(await script2(sheet, { action: "getAll" }));
+    const afterRow = afterRows && findRow(afterRows, employee);
+    if (!afterRow || !same(afterRow.row, want)) {
+      const restore = {}; for (const k of Object.keys(payload)) restore[k] = old[k] ?? "";
+      await script2(sheet, { action: "updateRow", tab: "App_Schedules", idColumn: found.idKey, idValue: employee, payload: JSON.stringify(restore) }).catch(() => {});
+      return res.status(502).json({ error: "The sheet didn't save the change correctly, so it was put back. Nothing was changed." });
+    }
+    const { data: saved, error: se } = await db.rpc("magnemite_v2_schedule_save", { p_event: eventId, p_employee: employee, p_start: start, p_end: end, p_days: days, p_reason: reason });
+    if (se) return res.status(200).json({ sheetUpdated: true, dbSaved: false, message: "The sheet was updated, but V2 couldn't save it yet. It will appear in V2 after the next roster sync. Please tell support." });
+    return res.status(200).json({ sheetUpdated: true, dbSaved: true, result: saved });
+  } catch (e) {
+    return res.status(502).json({ error: String(e?.message || "Couldn't reach the schedule sheet. Nothing was changed.").slice(0, 200) });
+  }
+}
+}
+
+export default makeHandler();

@@ -4,6 +4,11 @@ import SecureScheduleForm from "./SecureScheduleForm.jsx";
 import SecureWorkspacePanels from "./SecureWorkspacePanels.jsx";
 import MyDay from "./MyDay.jsx";
 import TeamTime from "./TeamTime.jsx";
+import TimeOffReview from "./TimeOffReview.jsx";
+import TeamSchedule from "./TeamSchedule.jsx";
+import EmployeeAdmin from "./EmployeeAdmin.jsx";
+import LeaveCalendar from "./LeaveCalendar.jsx";
+import Reports from "./Reports.jsx";
 import LiveFloor from "./LiveFloor.jsx";
 import "../../styles/enterprise.css";
 import "../../styles/secure-workspace.css";
@@ -52,7 +57,7 @@ export default function OperationalIntegration(){
  const areas=Array.isArray(profile.areas)?profile.areas:["portal"];
  const has=a=>areas.includes(a);
  const isManager=areas.some(a=>a!=="portal");
- const team=[has("dashboard")&&["floor","Live floor",BarChart3],has("time")&&["team_time","Team time",Clock],has("approvals")&&["approvals","Approvals",FileCheck],has("requests")&&["leave_review","Time off review",CalendarDays],has("schedule")&&["schedule","Schedules",CalendarDays],has("schedule")&&["schedule_changes","Schedule requests",CalendarDays],has("employees")&&["people","People",Users],has("payroll")&&["payroll","Payroll",FileCheck],has("payroll")&&["payroll_exceptions","Payroll exceptions",ShieldCheck],has("payroll")&&["corrections","Time corrections",FileCheck]].filter(Boolean);
+ const team=[has("dashboard")&&["floor","Live floor",BarChart3],has("time")&&["team_time","Team time",Clock],has("approvals")&&["approvals","Approvals",FileCheck],has("requests")&&["leave_review","Time off review",CalendarDays],has("schedule")&&["schedule","Schedules",CalendarDays],has("schedule")&&["schedule_changes","Schedule requests",CalendarDays],has("employees")&&["people","People",Users],has("requests")&&["calendar","Leave calendar",CalendarDays],has("payroll")&&["payroll","Payroll",FileCheck],(has("reporting")||has("payroll"))&&["reports",has("reporting")?"Reports":"Payroll detail",BarChart3],has("payroll")&&["payroll_exceptions","Payroll exceptions",ShieldCheck],has("payroll")&&["corrections","Time corrections",FileCheck]].filter(Boolean);
  const groups=[has("portal")?["",[["home","Home",Home],["time","My time logs",Clock],["leave","My time off",CalendarDays]]]:null,team.length?["Team",team]:null,isManager?["More",[has("schedule")&&["effective_schedule","Effective schedule",CalendarDays],["access","My access",ShieldCheck],["audit","My action history",ShieldCheck]].filter(Boolean)]:null].filter(Boolean);
  const nav=groups.flatMap(g=>g[1]);
  return <div className={"app enterprise-v1 enterprise-v2 enterprise-v3 mgSecureShell"+(collapsed?" mgSecureCollapsed":"")}>
@@ -62,10 +67,15 @@ export default function OperationalIntegration(){
  {recovery?<section className="card mgSecureCard"><h2>Transaction recovery</h2><p>{recovery==="CONFIRMED_REFRESH_REQUIRED"?"Your transaction was confirmed. Only refresh will be retried.":"The previous transaction was not confirmed. Retry the original transaction reference before submitting any new action."}</p><button className="primary" disabled={busy} onClick={retry}>{recovery==="CONFIRMED_REFRESH_REQUIRED"?"Refresh confirmed transaction":"Retry original transaction"}</button><p>Keep this page open until reconciliation completes.</p></section>:!state?<section className="card mgSecureCard"><p>Please click Refresh to load your latest information.</p></section>:<>
  {tab==="home"&&<MyDay ops={ops} profile={profile} state={state} busy={busy} revision={revision} clock={clock} category={category} setCategory={setCategory} sub={sub} setSub={setSub} note={note} setNote={setNote} options={options} leaveSubmit={leaveSubmit} reviewCount={state.review_queue.length} isManager={isManager} canReview={has("time")||has("approvals")} onOpen={setTab}/>}
  {tab==="team_time"&&has("time")&&<TeamTime ops={ops} profile={profile} onChanged={()=>{refresh().catch(()=>{});}}/>}
+ {tab==="leave_review"&&has("requests")&&<TimeOffReview ops={ops} profile={profile} onChanged={()=>{refresh().catch(()=>{});}}/>}
+ {tab==="people"&&has("employees")&&<EmployeeAdmin ops={ops} profile={profile}/>}
+ {tab==="calendar"&&has("requests")&&<LeaveCalendar ops={ops}/>}
+ {tab==="reports"&&(has("reporting")||has("payroll"))&&<Reports ops={ops} canReport={has("reporting")} canPayroll={has("payroll")}/>}
+ {tab==="schedule"&&has("schedule")&&<TeamSchedule ops={ops}/>}
  {tab==="floor"&&has("dashboard")&&<LiveFloor ops={ops} profile={profile} onOpen={has("time")?setTab:null}/>}
  {tab==="approvals"&&<section className="card mgSecureCard space-y-4"><header><h2>Time records to approve</h2><span className="mgSecureTag">{selected.length} selected</span></header><p className="helperText">The 100 oldest records waiting for approval. {has("time")&&<button className="mgSecureLink" onClick={()=>setTab("team_time")}>Filter and approve everything in Team time →</button>}</p>{state.review_queue.length===0?<p>Nothing waiting for approval. 🎉</p>:<><div className="mgSecureTable"><table className="w-full text-sm"><thead><tr><th><input type="checkbox" aria-label="Select all" checked={selected.length>0&&selected.length===state.review_queue.length} onChange={e=>setSelected(e.target.checked?state.review_queue.map(r=>r.id):[])}/></th><th>Employee</th><th>Date</th><th>Activity</th><th>Minutes</th></tr></thead><tbody>{state.review_queue.map(r=><tr key={r.id} className="border-t"><td><input type="checkbox" aria-label={"Select "+r.id} checked={selected.includes(r.id)} disabled={busy} onChange={e=>setSelected(a=>e.target.checked?[...a,r.id]:a.filter(x=>x!==r.id))}/></td><td>{r.employee_name||r.employee_id}</td><td>{r.date}</td><td>{r.category}</td><td>{r.duration_minutes}</td></tr>)}</tbody></table></div><div className="flex gap-3"><button disabled={busy||!selected.length} className="border rounded p-2" onClick={()=>review("Approved")}>Approve selected</button><button disabled={busy||!selected.length} className="border rounded p-2" onClick={()=>review("Denied")}>Deny selected</button></div></>}</section>}
  {tab==="schedule_changes"&&<SecureScheduleForm key={revision} onSubmit={scheduleSubmit} busy={busy}/>}
- {["time","leave","balances","people","audit","schedule","payroll","leave_review","corrections","effective_schedule","access","payroll_exceptions","schedule_changes"].includes(tab)&&<SecureWorkspacePanels key={tab} ops={ops} zone={zoneFor(profile.country)} employeeId={profile.employee_id} module={tab} revision={revision} onLeaveDecision={leaveDecision} onCorrection={correction} onScheduleDecision={scheduleDecision} busy={busy}/>}
+ {["time","leave","balances","audit","payroll","corrections","effective_schedule","access","payroll_exceptions","schedule_changes"].includes(tab)&&<SecureWorkspacePanels key={tab} ops={ops} zone={zoneFor(profile.country)} employeeId={profile.employee_id} module={tab} revision={revision} onLeaveDecision={leaveDecision} onCorrection={correction} onScheduleDecision={scheduleDecision} busy={busy}/>}
  </>}
  </main></div>;
 }
