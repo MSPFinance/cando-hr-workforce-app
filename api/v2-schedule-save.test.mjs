@@ -2,8 +2,8 @@ import test from "node:test";import assert from "node:assert/strict";import {mak
 process.env.SUPABASE_URL="http://x";process.env.SUPABASE_ANON_KEY="k";process.env.GOOGLE_SCRIPT_URL="http://sheet";
 const DAYS={monday:true,tuesday:true,wednesday:true,thursday:true,friday:true,saturday:false,sunday:false};
 function sheetWorld(rows,{ignoreWrites=false}={}){const calls=[];const f=async(u)=>{const q=new URL(u).searchParams;calls.push(q.get("action"));
- if(q.get("action")==="getAll")return {text:async()=>JSON.stringify({success:true,data:{schedules:JSON.parse(JSON.stringify(rows))}})};
- if(q.get("action")==="updateRow"){const p=JSON.parse(q.get("payload"));if(!ignoreWrites){const r=rows.find(x=>String(x.employee_id)===q.get("idValue"));Object.assign(r,p);}return {text:async()=>JSON.stringify({success:true})};}};return {f,calls};}
+ if(q.get("action")==="getAll")return {ok:true,status:200,text:async()=>JSON.stringify({success:true,data:{schedules:JSON.parse(JSON.stringify(rows))}})};
+ if(q.get("action")==="updateRow"){const p=JSON.parse(q.get("payload"));if(!ignoreWrites){const r=rows.find(x=>String(x.employee_id)===q.get("idValue"));Object.assign(r,p);}return {ok:true,status:200,text:async()=>JSON.stringify({success:true})};}};return {f,calls};}
 function db({prepOk=true,saveOk=true}={}){return ()=>({auth:{getUser:async()=>({data:{user:{id:"u"}}})},rpc:async(n)=>{
  if(n==="magnemite_v2_schedule_prepare")return prepOk?{data:{start:"09:00",end:"18:00",days:DAYS}}:{error:{message:"Schedule access required",code:"42501"}};
  return saveOk?{data:{ok:1}}:{error:{message:"boom"}};}});}
@@ -16,3 +16,4 @@ test("sheet ignores write: restored and refused",async()=>{const w=sheetWorld(ba
 test("unknown employee row: nothing written",async()=>{const w=sheetWorld(base());const r=res();await makeHandler({createClient:db(),fetchImpl:w.f})(req({employee:"999"}),r);assert.equal(r.code,409);assert.ok(!w.calls.includes("updateRow"));});
 test("db failure after sheet success is reported honestly",async()=>{const w=sheetWorld(base());const r=res();await makeHandler({createClient:db({saveOk:false}),fetchImpl:w.f})(req(),r);assert.equal(r.body.sheetUpdated,true);assert.equal(r.body.dbSaved,false);});
 test("requires sign-in",async()=>{const r=res();await makeHandler({createClient:db(),fetchImpl:async()=>{}})({method:"POST",headers:{},body:{}},r);assert.equal(r.code,401);});
+test("check mode reports a readable reason on failure",async()=>{const r=res();await makeHandler({createClient:db(),fetchImpl:async()=>({ok:false,status:500,text:async()=>""})})({method:"POST",headers:{authorization:"Bearer t"},body:{check:true}},r);assert.equal(r.body.ok,false);assert.match(r.body.reason,/status 500/);});

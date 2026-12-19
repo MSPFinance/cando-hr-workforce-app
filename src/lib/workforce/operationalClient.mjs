@@ -93,7 +93,7 @@ export function createOperationalClient(client,env){
  if(!r.ok)throw Object.assign(Error("refused"),{code:"SERVER_REFUSED",detail:String(body.error||"The schedule wasn't saved.")});
  return body;
  },
- async scheduleSheetCheck(){await verifiedProfile();const {data:sess}=await client.auth.getSession();const r=await fetch("/api/v2-schedule-save",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+sess?.session?.access_token},body:JSON.stringify({check:true})});return r.json().catch(()=>({ok:false}));},
+ async scheduleSheetCheck(){await verifiedProfile();const {data:sess}=await client.auth.getSession();const r=await fetch("/api/v2-schedule-save",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+sess?.session?.access_token},body:JSON.stringify({check:true})});const b=await r.json().catch(()=>({}));return r.ok?b:{ok:false,reason:b.error||"The server refused the check."};},
  async teamSchedule({date}){
  if(!validDate(date))fail();
  const {p,data}=await managerCall("magnemite_v2_team_schedule",{p_date:date});

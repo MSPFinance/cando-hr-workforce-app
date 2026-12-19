@@ -2,6 +2,7 @@
 // Authorization and validation happen in the database under the caller's own login. The sheet is verified after writing and restored if it doesn't match.
 import { createClient } from "@supabase/supabase-js";
 
+export const config = { maxDuration: 60 };
 const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const norm = (k) => String(k ?? "").trim().toLowerCase().replace(/\s+/g, "_");
 const hm = (v) => { const m = String(v ?? "").trim().match(/^(\d{1,2}):(\d{2})/); return m ? `${Number(m[1])}:${m[2]}` : ""; };
@@ -10,7 +11,8 @@ const flag = (v) => (String(v ?? "").trim().toUpperCase() === "X" ? "X" : "OFF")
 async function script(base, params, f = fetch) {
   const r = await f(`${base}?${new URLSearchParams(params)}`, { redirect: "follow" });
   const text = await r.text();
-  try { return JSON.parse(text); } catch { throw new Error("The schedule sheet returned an unexpected answer."); }
+  if (!r.ok) throw new Error(`The schedule sheet answered with status ${r.status}.`);
+  try { return JSON.parse(text); } catch { throw new Error("The schedule sheet returned an unexpected answer (not data): " + text.replace(/\s+/g, " ").slice(0, 60)); }
 }
 function scheduleRows(all) {
   const d = all?.data || all || {};
@@ -49,8 +51,9 @@ export function makeHandler({ createClient: cc = createClient, fetchImpl = fetch
     if (body.check === true) {
       const { data: u } = await db.auth.getUser(token);
       if (!u?.user) return res.status(401).json({ error: "Sign in again." });
-      const rows = scheduleRows(await script2(sheet, { action: "getAll" }));
-      return res.status(200).json({ ok: !!rows, scheduleRows: rows ? rows.length : 0, columns: rows?.[0] ? Object.keys(rows[0]) : [] });
+      const all = await script2(sheet, { action: "getAll" });
+      const rows = scheduleRows(all);
+      return res.status(200).json({ ok: !!rows, scheduleRows: rows ? rows.length : 0, columns: rows?.[0] ? Object.keys(rows[0]) : [], reason: rows ? "" : "The sheet answered, but no App_Schedules rows were found. Sections: " + Object.keys(all?.data || all || {}).slice(0, 12).join(", ") });
     }
     const { employee, start, end, days, reason, eventId } = body;
     if (typeof employee !== "string" || typeof start !== "string" || typeof end !== "string" || typeof eventId !== "string") return res.status(400).json({ error: "Missing fields." });
@@ -80,6 +83,7 @@ export function makeHandler({ createClient: cc = createClient, fetchImpl = fetch
     if (se) return res.status(200).json({ sheetUpdated: true, dbSaved: false, message: "The sheet was updated, but V2 couldn't save it yet. It will appear in V2 after the next roster sync. Please tell support." });
     return res.status(200).json({ sheetUpdated: true, dbSaved: true, result: saved });
   } catch (e) {
+    if (body.check === true) return res.status(200).json({ ok: false, reason: String(e?.message || "Couldn't reach the schedule sheet.").slice(0, 200) });
     return res.status(502).json({ error: String(e?.message || "Couldn't reach the schedule sheet. Nothing was changed.").slice(0, 200) });
   }
 }

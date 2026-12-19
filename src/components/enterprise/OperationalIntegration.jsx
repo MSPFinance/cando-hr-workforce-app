@@ -10,6 +10,7 @@ import EmployeeAdmin from "./EmployeeAdmin.jsx";
 import LeaveCalendar from "./LeaveCalendar.jsx";
 import Reports from "./Reports.jsx";
 import LiveFloor from "./LiveFloor.jsx";
+import PayrollBoard from "./PayrollBoard.jsx";
 import "../../styles/enterprise.css";
 import "../../styles/secure-workspace.css";
 import {createClient} from "@supabase/supabase-js";
@@ -75,7 +76,8 @@ export default function OperationalIntegration(){
  {tab==="floor"&&has("dashboard")&&<LiveFloor ops={ops} profile={profile} onOpen={has("time")?setTab:null}/>}
  {tab==="approvals"&&<section className="card mgSecureCard space-y-4"><header><h2>Time records to approve</h2><span className="mgSecureTag">{selected.length} selected</span></header><p className="helperText">The 100 oldest records waiting for approval. {has("time")&&<button className="mgSecureLink" onClick={()=>setTab("team_time")}>Filter and approve everything in Team time →</button>}</p>{state.review_queue.length===0?<p>Nothing waiting for approval. 🎉</p>:<><div className="mgSecureTable"><table className="w-full text-sm"><thead><tr><th><input type="checkbox" aria-label="Select all" checked={selected.length>0&&selected.length===state.review_queue.length} onChange={e=>setSelected(e.target.checked?state.review_queue.map(r=>r.id):[])}/></th><th>Employee</th><th>Date</th><th>Activity</th><th>Minutes</th></tr></thead><tbody>{state.review_queue.map(r=><tr key={r.id} className="border-t"><td><input type="checkbox" aria-label={"Select "+r.id} checked={selected.includes(r.id)} disabled={busy} onChange={e=>setSelected(a=>e.target.checked?[...a,r.id]:a.filter(x=>x!==r.id))}/></td><td>{r.employee_name||r.employee_id}</td><td>{r.date}</td><td>{r.category}</td><td>{r.duration_minutes}</td></tr>)}</tbody></table></div><div className="flex gap-3"><button disabled={busy||!selected.length} className="border rounded p-2" onClick={()=>review("Approved")}>Approve selected</button><button disabled={busy||!selected.length} className="border rounded p-2" onClick={()=>review("Denied")}>Deny selected</button></div></>}</section>}
  {tab==="schedule_changes"&&<SecureScheduleForm key={revision} onSubmit={scheduleSubmit} busy={busy}/>}
- {["time","leave","balances","audit","payroll","corrections","effective_schedule","access","payroll_exceptions","schedule_changes"].includes(tab)&&<SecureWorkspacePanels key={tab} ops={ops} zone={zoneFor(profile.country)} employeeId={profile.employee_id} module={tab} revision={revision} onLeaveDecision={leaveDecision} onCorrection={correction} onScheduleDecision={scheduleDecision} busy={busy}/>}
+ {tab==="payroll"&&<PayrollBoard key="payroll" ops={ops} employeeId={profile.employee_id} revision={revision}/>}
+ {["time","leave","balances","audit","corrections","effective_schedule","access","payroll_exceptions","schedule_changes"].includes(tab)&&<SecureWorkspacePanels key={tab} ops={ops} zone={zoneFor(profile.country)} employeeId={profile.employee_id} module={tab} revision={revision} onLeaveDecision={leaveDecision} onCorrection={correction} onScheduleDecision={scheduleDecision} busy={busy}/>}
  </>}
  </main></div>;
 }

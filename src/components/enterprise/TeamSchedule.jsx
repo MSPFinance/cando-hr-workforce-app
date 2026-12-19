@@ -22,7 +22,7 @@ export default function TeamSchedule({ops}){
   <header><h2>Weekly schedules</h2><div className="mgHeaderButtons"><button onClick={()=>setDate(plus(date,-7))}>← Previous week</button><button onClick={()=>setDate(dayIn("America/Costa_Rica"))}>This week</button><button onClick={()=>setDate(plus(date,7))}>Next week →</button></div></header>
   <div className="mgSecureFilters mgInlineFilters">
    <label>Line of business<select value={lob} onChange={e=>setLob(e.target.value)}><option value="">All</option>{lobs.map(l=><option key={l}>{l}</option>)}</select></label>
-   <label>Search<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name"/></label><button type="button" onClick={async()=>{setConn("Checking…");const r=await ops.scheduleSheetCheck().catch(()=>({ok:false}));setConn(r.ok?`Sheet connected (${r.scheduleRows} schedule rows).`:"Couldn't read the schedule sheet.");}}>Test sheet connection</button>{conn&&<span className="helperText">{conn}</span>}
+   <label>Search<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name"/></label><button type="button" onClick={async()=>{setConn("Checking…");const r=await ops.scheduleSheetCheck().catch(()=>({ok:false}));setConn(r.ok?`Sheet connected (${r.scheduleRows} schedule rows).`:"Couldn't read the schedule sheet. "+(r.reason||""));}}>Test sheet connection</button>{conn&&<span className="helperText">{conn}</span>}
   </div>
   {error&&<p role="alert" className="mgSecureError">{error}</p>}{notice&&<p role="status" className="mgSecureNotice">{notice}</p>}
   {edit&&<form className="mgEntryForm" onSubmit={e=>{e.preventDefault();saveEdit();}}><h3>Edit schedule: {edit.name}</h3><fieldset disabled={busy}>
