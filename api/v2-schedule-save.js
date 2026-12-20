@@ -26,7 +26,7 @@ function scheduleRows(all) {
   const d = all?.data || all || {};
   const looksRight = (arr) => Array.isArray(arr) && arr.length > 0 && arr[0] && typeof arr[0] === "object" &&
     (() => { const ks = Object.keys(arr[0]).map(norm); return ks.includes("monday") && ks.some((k) => k.includes("start")) && ks.some((k) => k.includes("employee")); })();
-  const named = Object.keys(d).find((k) => ["schedules", "app_schedules"].includes(norm(k)) && Array.isArray(d[k]));
+  const named = Object.keys(d).find((k) => norm(k) === "app_schedules" && Array.isArray(d[k]));
   if (named) return d[named];
   const byShape = Object.keys(d).find((k) => looksRight(d[k]));
   return byShape ? d[byShape] : null;
