@@ -22,22 +22,35 @@ async function script(base, params, f = fetch) {
   if (!r.ok) throw new Error(`The schedule sheet answered with status ${r.status}.`);
   try { return JSON.parse(text); } catch { throw new Error("The schedule sheet returned an unexpected answer (not data): " + text.replace(/\s+/g, " ").slice(0, 60)); }
 }
+function toObjects(arr) {
+  if (!Array.isArray(arr) || !arr.length || !Array.isArray(arr[0])) return arr;
+  const head = arr[0].map((h) => String(h ?? ""));
+  return arr.slice(1).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""])));
+}
 function scheduleRows(all) {
   const d = all?.data || all || {};
-  const looksRight = (arr) => Array.isArray(arr) && arr.length > 0 && arr[0] && typeof arr[0] === "object" &&
-    (() => { const ks = Object.keys(arr[0]).map(norm); return ks.includes("monday") && ks.some((k) => k.includes("start")) && ks.some((k) => k.includes("employee")); })();
+  const looksRight = (arr0) => { const arr = toObjects(arr0); return Array.isArray(arr) && arr.length > 0 && arr[0] && typeof arr[0] === "object" &&
+    (() => { const ks = Object.keys(arr[0]).map(norm); return ks.includes("monday") && ks.some((k) => k.includes("start")) && ks.some((k) => k.includes("employee")); })(); };
   const named = Object.keys(d).find((k) => norm(k) === "app_schedules" && Array.isArray(d[k]));
-  if (named) return d[named];
+  if (named) return toObjects(d[named]);
   const byShape = Object.keys(d).find((k) => looksRight(d[k]));
-  return byShape ? d[byShape] : null;
+  return byShape ? toObjects(d[byShape]) : null;
 }
+const idOf = (v) => { const t = String(v ?? "").trim(); return /^\d+$/.test(t) ? t.replace(/^0+(?=\d)/, "") : t.toLowerCase(); };
 function findRow(rows, id) {
+  const want = idOf(id);
   for (const row of rows) {
-    const key = Object.keys(row).find((k) => norm(k) === "employee_id");
-    if (key && String(row[key]).trim() === id) return { row, idKey: key };
+    const key = Object.keys(row).find((k) => norm(k) === "employee_id") || Object.keys(row).find((k) => /employee.*id|^id$/.test(norm(k)));
+    if (key && idOf(row[key]) === want) return { row, idKey: key };
   }
   return null;
 }
+const describe = (rows, id) => {
+  const k = rows[0] ? Object.keys(rows[0]) : [];
+  const key = k.find((x) => /employee.*id|^id$/.test(norm(x)));
+  const sample = key ? rows.slice(0, 3).map((r) => String(r[key]).slice(0, 12)).join(", ") : "none";
+  return `Looked for ${id} in ${rows.length} rows; id column: ${key || "not found"}; columns: ${k.slice(0, 6).join(", ")}; first ids: ${sample}.`;
+};
 const same = (row, want) => {
   const get = (name) => row[Object.keys(row).find((k) => norm(k) === name)];
   if (hm(get("start_time_est")) !== want.start || hm(get("end_time_est")) !== want.end) return false;
@@ -76,7 +89,7 @@ export function makeHandler({ createClient: cc = createClient, fetchImpl = fetch
     const before = scheduleRows(await script2(sheet, { action: "getAll" }));
     if (!before) return res.status(502).json({ error: "Couldn't read the schedule sheet. Nothing was changed." });
     const found = findRow(before, employee);
-    if (!found) return res.status(409).json({ error: "This person has no row in the schedule sheet. Add them to App_Schedules first. Nothing was changed." });
+    if (!found) return res.status(409).json({ error: "This person has no row in the schedule sheet. Nothing was changed. " + describe(before, employee) });
     const old = { ...found.row };
     const keyOf = (name) => Object.keys(old).find((k) => norm(k) === name);
     const payload = { [keyOf("start_time_est") || "start_time_est"]: want.start, [keyOf("end_time_est") || "end_time_est"]: want.end };
