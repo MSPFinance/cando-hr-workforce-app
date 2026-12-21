@@ -22,3 +22,13 @@ test("diverging aliases display reconciliation status",()=>{
  assert.equal(classifyPtoSnapshot({current_available_days:0,pto_balance_days:4}),"conflict");
  assert.equal(ptoAvailabilityText({pto_balance_status:"conflict"},0),"Needs reconciliation");
 });
+
+test("aligned negative PTO is a recorded balance and renders with its sign",()=>{
+ const [e]=applyLivePtoSnapshot(synced,old,[{employee_id:"E",current_available_days:-4,available_days:"-4",pto_balance_days:-4,vacation_days:12,vacation_taken:16}]);
+ assert.equal(e.pto_balance_days,-4);assert.equal(e.available_days,-4);assert.equal(e.current_available_days,-4);assert.equal(e.pto_balance,-32);assert.equal(e.pto_balance_status,"recorded");assert.equal(ptoAvailabilityText(e,e.pto_balance_days),"-4 day(s)");
+});
+test("negative conflicting aliases still require reconciliation; entitlement cannot be negative",()=>{
+ assert.equal(classifyPtoSnapshot({current_available_days:-4,available_days:0,pto_balance_days:-4}),"conflict");
+ const [e]=applyLivePtoSnapshot(synced,old,[{employee_id:"E",current_available_days:-4,vacation_days:-1,vacation_taken:-1}]);
+ assert.equal(e.vacation_entitlement_days,undefined);assert.equal(e.vacation_taken_days,undefined);
+});
