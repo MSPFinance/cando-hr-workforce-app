@@ -245,3 +245,10 @@
 .lfNames span+span:not(:last-child)::before{content:'';}
 .lfAlerts{font-size:clamp(14px,1.2vw,20px)}
 .lfAlerts button{font-weight:700}
+
+.lfLists{display:flex;flex-direction:column;gap:5px;min-height:0;overflow:hidden}
+.lfRow{display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px;font-size:clamp(11px,.9vw,15px)}
+.lfRow b{color:var(--c);white-space:nowrap;margin-right:2px}
+.lfRow i{font-style:normal;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--c) 13%,#fff);border:1px solid color-mix(in srgb,var(--c) 38%,#fff);color:#26332f;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lfRow.lf-alert i{font-weight:700;color:#8a1b12}
+.lfRow.lf-idle i{color:#55605b}

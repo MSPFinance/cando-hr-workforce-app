@@ -37,10 +37,9 @@ export default function LiveFloor({ops,profile,onOpen}){
    :<div className="lfClear">All clear: no records need review.</div>}
   <div className="lfGrid">{groups.map(g=><button key={g.lob} className={"lfTile"+(g.alert.length?" hasAlert":"")+(flash[g.lob]?" lfFlash":"")} onClick={()=>setSel(g.lob)} aria-label={`${g.lob}: ${g.on} on floor of ${g.total}, ${g.alert.length} alerts. Open the list.`}>
    <span className="lfName">{g.lob}</span>
-   <span className="lfBig"><b>{g.on}</b><small>/ {g.total} on floor</small></span>
+   <span className="lfBig"><b>{g.on}</b><small>/ {g.total} · {g.active.length} active</small></span>
    <span className="lfBar" aria-hidden="true">{ORDER.map(k=>g[k].length>0&&<i key={k} className={"lf-"+k} style={{flexGrow:g[k].length}}/>)}</span>
-   <span className="lfChips">{ORDER.map(k=>(g[k].length>0||k==="alert")&&<em key={k} className={"lf-"+k}>{SHORT[k]} {g[k].length}</em>)}</span>
-   {g.alert.length>0?<span className="lfNames">{g.alert.slice(0,4).map(r=><span key={r.employee_id}>{r.full_name||r.employee_id}</span>)}{g.alert.length>4&&<span>+{g.alert.length-4} more</span>}</span>:<span className="lfHint">Tap to see the list</span>}
+   <span className="lfLists">{[["alert",4],["away",3],["idle",3]].map(([k,cap])=>g[k].length>0&&<span key={k} className={"lfRow lf-"+k}><b>{SHORT[k]} {g[k].length}</b>{g[k].slice(0,cap).map(r=><i key={r.employee_id}>{r.full_name||r.employee_id}{k==="away"?` · ${r.category} ${elapsed(r.clock_in,now)}`:""}</i>)}{g[k].length>cap&&<i>+{g[k].length-cap} more</i>}</span>)}</span>
   </button>)}</div>
   {cur&&<div className="lfScrim" onClick={()=>setSel(null)}><aside className="lfDrawer" role="dialog" aria-modal="true" aria-label={cur.lob+" agents"} onClick={e=>e.stopPropagation()}>
    <header><div><h2>{cur.lob}</h2><span>{cur.on} on floor / {cur.total} active</span></div><button className="lfClose" onClick={()=>setSel(null)} aria-label="Close">×</button></header>
