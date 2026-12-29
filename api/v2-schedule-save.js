@@ -47,9 +47,10 @@ function scheduleRows(all) {
   const looksRight = (arr0) => { const arr = toObjects(arr0); return Array.isArray(arr) && arr.length > 0 && arr[0] && typeof arr[0] === "object" &&
     (() => { const ks = Object.keys(arr[0]).map(norm); return ks.includes("monday") && ks.includes("start_time_est") && ks.includes("end_time_est") && ks.some((k) => k.includes("employee")); })(); };
   const named = Object.keys(d).find((k) => norm(k).replace(/_/g, "") === "appschedules" && Array.isArray(d[k]));
-  if (named) return toObjects(d[named]);
+  const rows = (k) => { const o = toObjects(d[k]); Object.defineProperty(o, "sectionKey", { value: k, enumerable: false }); return o; };
+  if (named) return rows(named);
   const byShape = Object.keys(d).find((k) => looksRight(d[k]));
-  return byShape ? toObjects(d[byShape]) : null;
+  return byShape ? rows(byShape) : null;
 }
 const idOf = (v) => { const t = String(v ?? "").trim(); return /^\d+$/.test(t) ? t.replace(/^0+(?=\d)/, "") : t.toLowerCase(); };
 function findRow(rows, id) {
@@ -105,6 +106,7 @@ export function makeHandler({ createClient: cc = createClient, fetchImpl = fetch
     if (!before) return res.status(502).json({ error: "Couldn't read the schedule sheet. Nothing was changed." });
     const found = findRow(before, employee);
     if (!found) return res.status(409).json({ error: "This person has no row in the schedule sheet. Nothing was changed. " + describe(before, employee) });
+    const tabKey = before.sectionKey || "App_Schedules"; // the script addresses sections by their data key (like V1's "employees"), not by sheet name
     const old = { ...found.row };
     let shift = 0; // the sheet sends time cells as dates in its own time zone; learn the offset from the unchanged start time
     try {
@@ -117,7 +119,7 @@ export function makeHandler({ createClient: cc = createClient, fetchImpl = fetch
     const payload = { [keyOf("start_time_est") || "start_time_est"]: want.start, [keyOf("end_time_est") || "end_time_est"]: want.end };
     for (const d of DAYS) payload[keyOf(d) || d] = want.days[d];
 
-    const w = await script2(sheet, { action: "updateRow", tab: "App_Schedules", idColumn: found.idKey, idValue: employee, payload: JSON.stringify(payload) });
+    const w = await script2(sheet, { action: "updateRow", tab: tabKey, idColumn: found.idKey, idValue: employee, payload: JSON.stringify(payload) });
     if (!w?.success) return res.status(502).json({ error: "The schedule sheet refused the change. Nothing was changed." });
     let afterRow = null;
     for (let i = 0; i < 4; i += 1) { // the sheet can serve an older copy for a moment; look again before giving up
@@ -129,8 +131,8 @@ export function makeHandler({ createClient: cc = createClient, fetchImpl = fetch
     if (!afterRow || !same(afterRow.row, want, shift)) {
       const seen = afterRow ? Object.entries(afterRow.row).filter(([k]) => ["start_time_est", "end_time_est", "monday", "sunday"].includes(norm(k))).map(([k, v]) => `${k}=${String(v).slice(0, 28)}`).join("; ") : "row missing";
       const restore = {}; for (const k of Object.keys(payload)) restore[k] = ["start_time_est", "end_time_est"].includes(norm(k)) && isoMin(old[k]) !== null ? hmShift(old[k], shift) : (old[k] ?? "");
-      await script2(sheet, { action: "updateRow", tab: "App_Schedules", idColumn: found.idKey, idValue: employee, payload: JSON.stringify(restore) }).catch(() => {});
-      return res.status(502).json({ error: `The sheet didn't save the change correctly, so it was put back. Nothing was changed. Sheet returned: ${seen}. Expected: ${want.start}-${want.end} (sheet clock offset ${shift / 60}h). Sheet's reply to the write: ${JSON.stringify(w).slice(0, 160)}. Wrote: ${JSON.stringify(payload).slice(0, 160)}.` });
+      await script2(sheet, { action: "updateRow", tab: tabKey, idColumn: found.idKey, idValue: employee, payload: JSON.stringify(restore) }).catch(() => {});
+      return res.status(502).json({ error: `The sheet didn't save the change correctly, so it was put back. Nothing was changed. Sheet returned: ${seen}. Expected: ${want.start}-${want.end} (sheet clock offset ${shift / 60}h). Sheet's reply to the write: ${JSON.stringify(w).slice(0, 160)}. Wrote to section "${tabKey}": ${JSON.stringify(payload).slice(0, 160)}.` });
     }
     const { data: saved, error: se } = await db.rpc("magnemite_v2_schedule_save", { p_event: eventId, p_employee: employee, p_start: start, p_end: end, p_days: days, p_reason: reason });
     if (se) return res.status(200).json({ sheetUpdated: true, dbSaved: false, message: "The sheet was updated, but V2 couldn't save it yet. It will appear in V2 after the next roster sync. Please tell support." });
