@@ -7,13 +7,16 @@ export const floorBucket=r=>r.activity_state==="Needs review"?"alert":r.activity
 const LABELS={alert:"Alerts",active:"Active",away:"Break / Lunch / Bathroom",idle:"No activity"};
 const SHORT={alert:"Alerts",active:"Active",away:"Away",idle:"Idle"};
 const ORDER=["alert","active","away","idle"];
+// Teams hidden from the board (owner request 2026-12-29). Matching ignores case and spaces.
+const HIDDEN=new Set(["operations","candocontact"]);
+const hidden=l=>HIDDEN.has(String(l||"").toLowerCase().replace(/\s+/g,""));
 
 export default function LiveFloor({ops,profile,onOpen}){
  const [rows,setRows]=useState(null),[error,setError]=useState(""),[tick,setTick]=useState(0),[now,setNow]=useState(Date.now()),[sel,setSel]=useState(null),[flash,setFlash]=useState({});
  const prev=useRef({});
  useEffect(()=>{const t=setInterval(()=>{setTick(n=>n+1);setNow(Date.now());},30000);return()=>clearInterval(t);},[]);
  useEffect(()=>{let live=true;const d=dayIn("America/Costa_Rica");ops.workspace("floor",d,d).then(r=>{if(live){setRows((r.rows||[]).filter(x=>x.employee_id!==profile.employee_id));setError("");}}).catch(()=>{if(live)setError("Couldn't refresh the live floor. It will retry in a moment.");});return()=>{live=false;};},[ops,profile.employee_id,tick]);
- const groups=useMemo(()=>{const g={};for(const r of rows||[]){const k=r.lob||"Unassigned";(g[k]||={lob:k,alert:[],active:[],away:[],idle:[]})[floorBucket(r)].push(r);}
+ const groups=useMemo(()=>{const g={};for(const r of rows||[]){const k=r.lob||"Unassigned";if(hidden(k))continue;(g[k]||={lob:k,alert:[],active:[],away:[],idle:[]})[floorBucket(r)].push(r);}
   return Object.values(g).map(x=>({...x,total:x.alert.length+x.active.length+x.away.length+x.idle.length,on:x.alert.length+x.active.length+x.away.length})).sort((a,b)=>b.alert.length-a.alert.length||a.lob.localeCompare(b.lob));},[rows]);
  const totals=useMemo(()=>groups.reduce((t,g)=>{for(const k of ORDER)t[k]+=g[k].length;t.total+=g.total;return t;},{alert:0,active:0,away:0,idle:0,total:0}),[groups]);
  useEffect(()=>{const ch={};for(const g of groups){const a=g.alert.length;if(prev.current[g.lob]!==undefined&&prev.current[g.lob]!==a)ch[g.lob]=true;prev.current[g.lob]=a;}
