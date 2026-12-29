@@ -30,8 +30,8 @@ function toObjects(arr) {
 function scheduleRows(all) {
   const d = all?.data || all || {};
   const looksRight = (arr0) => { const arr = toObjects(arr0); return Array.isArray(arr) && arr.length > 0 && arr[0] && typeof arr[0] === "object" &&
-    (() => { const ks = Object.keys(arr[0]).map(norm); return ks.includes("monday") && ks.some((k) => k.includes("start")) && ks.some((k) => k.includes("employee")); })(); };
-  const named = Object.keys(d).find((k) => norm(k) === "app_schedules" && Array.isArray(d[k]));
+    (() => { const ks = Object.keys(arr[0]).map(norm); return ks.includes("monday") && ks.includes("start_time_est") && ks.includes("end_time_est") && ks.some((k) => k.includes("employee")); })(); };
+  const named = Object.keys(d).find((k) => norm(k).replace(/_/g, "") === "appschedules" && Array.isArray(d[k]));
   if (named) return toObjects(d[named]);
   const byShape = Object.keys(d).find((k) => looksRight(d[k]));
   return byShape ? toObjects(d[byShape]) : null;
@@ -78,7 +78,7 @@ export function makeHandler({ createClient: cc = createClient, fetchImpl = fetch
       if (!u?.user) return res.status(401).json({ error: "Sign in again." });
       const all = await script2(sheet, { action: "getAll" });
       const rows = scheduleRows(all);
-      return res.status(200).json({ ok: !!rows, scheduleRows: rows ? rows.length : 0, columns: rows?.[0] ? Object.keys(rows[0]) : [], reason: rows ? "" : "The sheet answered, but no App_Schedules rows were found. Sections: " + Object.keys(all?.data || all || {}).slice(0, 12).join(", ") });
+      return res.status(200).json({ ok: !!rows, scheduleRows: rows ? rows.length : 0, columns: rows?.[0] ? Object.keys(rows[0]) : [], reason: rows ? "" : "The sheet answered, but the App_Schedules section was not found. Sections: " + Object.keys(all?.data || all || {}).slice(0, 12).join(", ") });
     }
     const { employee, start, end, days, reason, eventId } = body;
     if (typeof employee !== "string" || typeof start !== "string" || typeof end !== "string" || typeof eventId !== "string") return res.status(400).json({ error: "Missing fields." });
