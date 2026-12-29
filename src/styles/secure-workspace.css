@@ -192,3 +192,51 @@
 .mgPayTable{max-height:70vh;overflow:auto}.mgPayTable thead th{position:sticky;top:0;background:#fff;z-index:1}
 .mgDrawer{position:fixed;top:0;right:0;width:min(520px,100vw);height:100vh;background:#fff;box-shadow:-8px 0 24px rgba(0,0,0,.18);padding:18px;overflow:auto;z-index:50}
 .mgDrawerHead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.mgDrawerGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:14px 0}.mgDrawerGrid div{display:flex;flex-direction:column;border:1px solid var(--mg-border);border-radius:8px;padding:8px}
+
+/* Live floor: single-screen board */
+.lfWrap{display:flex;flex-direction:column;gap:10px;height:calc(100dvh - 250px);min-height:420px}
+.lfTop{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.lfLive{display:inline-flex;align-items:center;gap:8px;font-weight:700;color:#0b4a3f;background:#e3f4ee;border-radius:999px;padding:6px 12px}
+.lfLive i{width:10px;height:10px;border-radius:50%;background:#18a080;animation:lfBeat 1.6s ease-in-out infinite}
+.lfStat{display:inline-flex;align-items:baseline;gap:6px;padding:5px 12px;border-radius:10px;background:#fff;border:1px solid var(--mg-border);border-left-width:4px;font-size:clamp(13px,1vw,16px)}
+.lfStat b{font-size:clamp(18px,1.6vw,26px)}
+.lf-active{--c:#18a080}.lf-away{--c:#b7791f}.lf-alert{--c:#b42318}.lf-idle{--c:#8a948f}
+.lfStat{border-left-color:var(--c)}
+.lfLink{margin-left:auto}
+.lfWarn{color:#b42318;font-size:13px}
+.lfAlerts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 12px;border-radius:10px;background:#fdecea;border:1px solid #f4b9b3;color:#7a1a12}
+.lfAlerts button{border:1px solid #e79a93;background:#fff;border-radius:999px;padding:3px 10px;cursor:pointer;font:inherit;color:#7a1a12}
+.lfAlerts small{opacity:.7;margin-left:4px}
+.lfClear{padding:8px 12px;border-radius:10px;background:#eaf6f1;color:#0b4a3f;font-weight:600}
+.lfGrid{flex:1;min-height:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(clamp(200px,22vw,320px),1fr));grid-auto-rows:minmax(0,1fr)}
+.lfTile{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-height:0;overflow:hidden;text-align:left;padding:clamp(10px,1.2vw,18px);border-radius:16px;border:1px solid var(--mg-border);background:#fff;cursor:pointer;font:inherit;color:inherit;transition:box-shadow .2s,transform .2s,border-color .2s}
+.lfTile:hover,.lfTile:focus-visible{box-shadow:0 6px 22px rgba(0,0,0,.12);transform:translateY(-2px)}
+.lfTile.hasAlert{border-color:#e0554a;box-shadow:0 0 0 2px rgba(224,85,74,.25);animation:lfAlertGlow 2s ease-in-out infinite}
+.lfTile.lfFlash{animation:lfFlash 1s ease-in-out 3}
+.lfName{font-weight:700;font-size:clamp(15px,1.3vw,22px)}
+.lfBig{display:flex;align-items:baseline;gap:8px}
+.lfBig b{font-size:clamp(34px,4.2vw,72px);line-height:1;color:#0b4a3f}
+.lfBig small{font-size:clamp(12px,1vw,16px);color:var(--mg-muted)}
+.lfBar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:#eef1ef;gap:2px}
+.lfBar i{background:var(--c);min-width:6px}
+.lfChips{display:flex;flex-wrap:wrap;gap:5px}
+.lfChips em{font-style:normal;font-size:clamp(11px,.85vw,14px);padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--c) 14%,#fff);color:#26332f;border:1px solid color-mix(in srgb,var(--c) 40%,#fff)}
+.lfHint{font-size:11px;color:var(--mg-muted);opacity:.8}
+.lfPulse{animation:lfAlertGlow 2s ease-in-out infinite}
+.lfScrim{position:fixed;inset:0;background:rgba(10,25,20,.45);z-index:50;display:flex;justify-content:flex-end}
+.lfDrawer{width:min(440px,100%);height:100%;background:#fff;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.2);animation:lfSlide .22s ease-out}
+.lfDrawer header{display:flex;justify-content:space-between;align-items:flex-start;padding:16px 18px;border-bottom:1px solid var(--mg-border)}
+.lfDrawer h2{margin:0}.lfDrawer header span{color:var(--mg-muted);font-size:14px}
+.lfClose{border:0;background:#eef1ef;border-radius:50%;width:36px;height:36px;font-size:22px;cursor:pointer}
+.lfBody{overflow:auto;padding:10px 18px 24px}
+.lfSec{border-left:4px solid var(--c);background:#fafcfb;border-radius:10px;margin-top:10px}
+.lfSec summary{cursor:pointer;padding:9px 12px;font-weight:600;display:flex;justify-content:space-between}
+.lfSec ul{list-style:none;margin:0;padding:0 12px 10px;display:grid;gap:6px}
+.lfSec li{display:flex;justify-content:space-between;gap:10px;font-size:14px;border-top:1px dashed var(--mg-border);padding-top:6px}
+.lfSec li small{color:var(--mg-muted);text-align:right}
+@keyframes lfBeat{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.5);opacity:.5}}
+@keyframes lfAlertGlow{0%,100%{box-shadow:0 0 0 2px rgba(224,85,74,.25)}50%{box-shadow:0 0 0 7px rgba(224,85,74,.12)}}
+@keyframes lfFlash{0%,100%{background:#fff}50%{background:#fdecea}}
+@keyframes lfSlide{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.lfLive i,.lfTile.hasAlert,.lfTile.lfFlash,.lfPulse,.lfDrawer{animation:none}}
+@media(max-width:700px){.lfWrap{height:auto}.lfGrid{grid-auto-rows:auto}}
