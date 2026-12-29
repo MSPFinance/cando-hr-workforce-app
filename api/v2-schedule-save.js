@@ -5,6 +5,13 @@ import { createClient } from "@supabase/supabase-js";
 export const config = { maxDuration: 60 };
 const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const norm = (k) => String(k ?? "").trim().toLowerCase().replace(/\s+/g, "_");
+const isoMin = (v) => { const m = String(v ?? "").match(/^\d{4}-\d{2}-\d{2}T(\d{2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+const hmShift = (v, shift = 0) => {
+  const im = isoMin(v);
+  if (im === null) return hm(v);
+  const t = (((im - shift) % 1440) + 1440) % 1440;
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+};
 const hm = (v) => {
   if (typeof v === "number" && v >= 0 && v < 1) { const t = Math.round(v * 1440); return `${Math.floor(t / 60) % 24}:${String(t % 60).padStart(2, "0")}`; }
   const t = String(v ?? "").trim();
@@ -59,9 +66,9 @@ const describe = (rows, id) => {
   const sample = key ? rows.slice(0, 3).map((r) => String(r[key]).slice(0, 12)).join(", ") : "none";
   return `Looked for ${id} in ${rows.length} rows; id column: ${key || "not found"}; columns: ${k.slice(0, 6).join(", ")}; first ids: ${sample}.`;
 };
-const same = (row, want) => {
+const same = (row, want, shift = 0) => {
   const get = (name) => row[Object.keys(row).find((k) => norm(k) === name)];
-  if (hm(get("start_time_est")) !== want.start || hm(get("end_time_est")) !== want.end) return false;
+  if (hmShift(get("start_time_est"), shift) !== want.start || hmShift(get("end_time_est"), shift) !== want.end) return false;
   return DAYS.every((d) => flag(get(d)) === want.days[d]);
 };
 
@@ -99,19 +106,31 @@ export function makeHandler({ createClient: cc = createClient, fetchImpl = fetch
     const found = findRow(before, employee);
     if (!found) return res.status(409).json({ error: "This person has no row in the schedule sheet. Nothing was changed. " + describe(before, employee) });
     const old = { ...found.row };
+    let shift = 0; // the sheet sends time cells as dates in its own time zone; learn the offset from the unchanged start time
+    try {
+      const { data: cur } = await db.rpc("magnemite_v2_schedule_current", { p_employee: employee });
+      const cm = String(cur?.start ?? "").match(/^(\d{1,2}):(\d{2})/);
+      const oi = isoMin(old[Object.keys(old).find((k) => norm(k) === "start_time_est")]);
+      if (cm && oi !== null) shift = (((oi - (Number(cm[1]) * 60 + Number(cm[2]))) % 1440) + 1440) % 1440;
+    } catch { /* keep 0 */ }
     const keyOf = (name) => Object.keys(old).find((k) => norm(k) === name);
     const payload = { [keyOf("start_time_est") || "start_time_est"]: want.start, [keyOf("end_time_est") || "end_time_est"]: want.end };
     for (const d of DAYS) payload[keyOf(d) || d] = want.days[d];
 
     const w = await script2(sheet, { action: "updateRow", tab: "App_Schedules", idColumn: found.idKey, idValue: employee, payload: JSON.stringify(payload) });
     if (!w?.success) return res.status(502).json({ error: "The schedule sheet refused the change. Nothing was changed." });
-    const afterRows = scheduleRows(await script2(sheet, { action: "getAll" }));
-    const afterRow = afterRows && findRow(afterRows, employee);
-    if (!afterRow || !same(afterRow.row, want)) {
+    let afterRow = null;
+    for (let i = 0; i < 4; i += 1) { // the sheet can serve an older copy for a moment; look again before giving up
+      if (i > 0) await new Promise((r) => setTimeout(r, 2000));
+      const afterRows = scheduleRows(await script2(sheet, { action: "getAll" }));
+      afterRow = afterRows && findRow(afterRows, employee);
+      if (afterRow && same(afterRow.row, want, shift)) break;
+    }
+    if (!afterRow || !same(afterRow.row, want, shift)) {
       const seen = afterRow ? Object.entries(afterRow.row).filter(([k]) => ["start_time_est", "end_time_est", "monday", "sunday"].includes(norm(k))).map(([k, v]) => `${k}=${String(v).slice(0, 28)}`).join("; ") : "row missing";
-      const restore = {}; for (const k of Object.keys(payload)) restore[k] = old[k] ?? "";
+      const restore = {}; for (const k of Object.keys(payload)) restore[k] = ["start_time_est", "end_time_est"].includes(norm(k)) && isoMin(old[k]) !== null ? hmShift(old[k], shift) : (old[k] ?? "");
       await script2(sheet, { action: "updateRow", tab: "App_Schedules", idColumn: found.idKey, idValue: employee, payload: JSON.stringify(restore) }).catch(() => {});
-      return res.status(502).json({ error: `The sheet didn't save the change correctly, so it was put back. Nothing was changed. Sheet returned: ${seen}. Expected: ${want.start}-${want.end}.` });
+      return res.status(502).json({ error: `The sheet didn't save the change correctly, so it was put back. Nothing was changed. Sheet returned: ${seen}. Expected: ${want.start}-${want.end} (sheet clock offset ${shift / 60}h).` });
     }
     const { data: saved, error: se } = await db.rpc("magnemite_v2_schedule_save", { p_event: eventId, p_employee: employee, p_start: start, p_end: end, p_days: days, p_reason: reason });
     if (se) return res.status(200).json({ sheetUpdated: true, dbSaved: false, message: "The sheet was updated, but V2 couldn't save it yet. It will appear in V2 after the next roster sync. Please tell support." });
