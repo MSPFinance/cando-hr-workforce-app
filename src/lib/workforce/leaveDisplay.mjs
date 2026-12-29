@@ -1,4 +1,5 @@
 const number = value => value === null || value === undefined || String(value).trim() === '' || !Number.isFinite(Number(value)) || Number(value) < 0 ? null : Number(value);
+const signed = value => value === null || value === undefined || String(value).trim() === '' || !Number.isFinite(Number(value)) ? null : Number(value); // HR-confirmed PTO balances may be negative; durations and entitlement may not
 export function leaveDuration(request) {
   const type = String(request.type || request.request_type || '').toLowerCase();
   const h = number(request.requested_hours);
@@ -11,7 +12,7 @@ export function formatDuration(duration) {
   return duration ? `${duration.quantity.toLocaleString('en-US', {maximumFractionDigits: 4})} ${duration.unit}` : 'Duration needs review';
 }
 export function verifiedPtoDays(row) {
-  const counters = [row?.pto_balance_days, row?.current_available_days, row?.available_days].map(number);
+  const counters = [row?.pto_balance_days, row?.current_available_days, row?.available_days].map(signed);
   return counters[0] !== null && counters.every(value => value === counters[0]) ? counters[0] : null;
 }
 export function balanceSnapshot(employeeId, row) {

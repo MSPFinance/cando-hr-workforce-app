@@ -137,6 +137,7 @@
 .mgDot[data-cat=Overtime]{background:#8e44ad}
 .mgNavGroup{display:grid;gap:2px;margin-bottom:10px}
 .mgNavLabel{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#9cc7b8;padding:10px 12px 4px}
+.mgNavToggle{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;cursor:pointer;text-align:left}.mgNavToggle:hover{color:#fff}
 .mgNavCount{margin-left:auto;background:#f1d58a;color:#4a3300;border-radius:999px;padding:0 8px;font-size:12px}
 @media(max-width:1000px){.mgDayGrid{grid-template-columns:1fr}.mgLeaveForm fieldset{grid-template-columns:1fr 1fr}}
 @media(max-width:600px){.mgDayHero{flex-direction:column;align-items:flex-start}.mgClockButtons,.mgLeaveForm fieldset{grid-template-columns:1fr}.mgBalanceGrid strong{font-size:22px}}
