@@ -6,7 +6,7 @@ import {buildPayrollEvidenceRows} from "./v1PayrollParity.mjs";
 const uuid=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const fail=()=>{throw Error("Operational transaction not confirmed; reconcile before retrying.");};
 const validDate=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
-const validRange=(start,end)=>validDate(start)&&validDate(end)&&end>=start&&(Date.parse(end)-Date.parse(start))/86400000<=30;
+const validRange=(start,end)=>validDate(start)&&validDate(end)&&end>=start&&(Date.parse(end)-Date.parse(start))/86400000<=366;
 export function operationalMode(env){
  if(env?.VITE_MANAGEMENT_DEMO==="true")return null;
  if(env?.VITE_APP_ENV==="operational-integration"&&env?.VITE_SUPABASE_URL==="http://127.0.0.1:54321")return "local";

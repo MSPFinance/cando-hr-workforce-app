@@ -32,7 +32,7 @@ export default function TeamTime({ops,profile,onChanged}){
  const [rows,setRows]=useState(null),[people,setPeople]=useState([]),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[selected,setSelected]=useState([]),[editing,setEditing]=useState(null),[adding,setAdding]=useState(null),[revision,setRevision]=useState(0);
  useEffect(()=>{let live=true;ops.workspace("people",today,today).then(r=>{if(live)setPeople((r.rows||[]).filter(p=>p.employee_id!==profile.employee_id));}).catch(()=>{});return()=>{live=false;};},[ops,today,profile.employee_id]);
  useEffect(()=>{let live=true;setRows(null);setError("");setSelected([]);
-  ops.teamTime({employee:employee||null,start,end}).then(r=>{if(live)setRows(r.rows);}).catch(e=>{if(live){setRows([]);setError(e?.detail||"Couldn't load team time. Use a range of 31 days or less.");}});
+  ops.teamTime({employee:employee||null,start,end}).then(r=>{if(live)setRows(r.rows);}).catch(e=>{if(live){setRows([]);setError(e?.detail||"Couldn't load team time. Use a range of one year or less.");}});
   return()=>{live=false;};},[ops,employee,start,end,revision]);
  const act=useCallback(async(fn,ok)=>{if(busy)return;setBusy(true);setError("");setNotice("");try{await fn();setNotice(ok);setEditing(null);setAdding(null);setRevision(n=>n+1);onChanged?.();}catch(e){setError(e?.detail||"That action wasn't confirmed. Please refresh and try again.");}finally{setBusy(false);}},[busy,onChanged]);
  const shown=useMemo(()=>(rows||[]).filter(r=>{
