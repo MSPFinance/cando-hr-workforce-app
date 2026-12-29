@@ -130,7 +130,7 @@ export function makeHandler({ createClient: cc = createClient, fetchImpl = fetch
       const seen = afterRow ? Object.entries(afterRow.row).filter(([k]) => ["start_time_est", "end_time_est", "monday", "sunday"].includes(norm(k))).map(([k, v]) => `${k}=${String(v).slice(0, 28)}`).join("; ") : "row missing";
       const restore = {}; for (const k of Object.keys(payload)) restore[k] = ["start_time_est", "end_time_est"].includes(norm(k)) && isoMin(old[k]) !== null ? hmShift(old[k], shift) : (old[k] ?? "");
       await script2(sheet, { action: "updateRow", tab: "App_Schedules", idColumn: found.idKey, idValue: employee, payload: JSON.stringify(restore) }).catch(() => {});
-      return res.status(502).json({ error: `The sheet didn't save the change correctly, so it was put back. Nothing was changed. Sheet returned: ${seen}. Expected: ${want.start}-${want.end} (sheet clock offset ${shift / 60}h).` });
+      return res.status(502).json({ error: `The sheet didn't save the change correctly, so it was put back. Nothing was changed. Sheet returned: ${seen}. Expected: ${want.start}-${want.end} (sheet clock offset ${shift / 60}h). Sheet's reply to the write: ${JSON.stringify(w).slice(0, 160)}. Wrote: ${JSON.stringify(payload).slice(0, 160)}.` });
     }
     const { data: saved, error: se } = await db.rpc("magnemite_v2_schedule_save", { p_event: eventId, p_employee: employee, p_start: start, p_end: end, p_days: days, p_reason: reason });
     if (se) return res.status(200).json({ sheetUpdated: true, dbSaved: false, message: "The sheet was updated, but V2 couldn't save it yet. It will appear in V2 after the next roster sync. Please tell support." });
