@@ -240,3 +240,8 @@
 @keyframes lfSlide{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.lfLive i,.lfTile.hasAlert,.lfTile.lfFlash,.lfPulse,.lfDrawer{animation:none}}
 @media(max-width:700px){.lfWrap{height:auto}.lfGrid{grid-auto-rows:auto}}
+
+.lfNames{display:flex;flex-wrap:wrap;gap:4px 10px;font-weight:700;color:#b42318;font-size:clamp(12px,1.05vw,17px);line-height:1.25}
+.lfNames span+span:not(:last-child)::before{content:'';}
+.lfAlerts{font-size:clamp(14px,1.2vw,20px)}
+.lfAlerts button{font-weight:700}
