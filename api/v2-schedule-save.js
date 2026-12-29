@@ -5,7 +5,15 @@ import { createClient } from "@supabase/supabase-js";
 export const config = { maxDuration: 60 };
 const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const norm = (k) => String(k ?? "").trim().toLowerCase().replace(/\s+/g, "_");
-const hm = (v) => { const m = String(v ?? "").trim().match(/^(\d{1,2}):(\d{2})/); return m ? `${Number(m[1])}:${m[2]}` : ""; };
+const hm = (v) => {
+  if (typeof v === "number" && v >= 0 && v < 1) { const t = Math.round(v * 1440); return `${Math.floor(t / 60) % 24}:${String(t % 60).padStart(2, "0")}`; }
+  const t = String(v ?? "").trim();
+  const m = t.match(/^(\d{1,2}):(\d{2})/);
+  if (m) return `${Number(m[1])}:${m[2]}`;
+  if (/^0?\.\d+$/.test(t)) return hm(Number(t));
+  const iso = t.match(/T(\d{2}):(\d{2})/); // time-of-day cells come back as a date on 1899-12-30
+  return iso ? `${Number(iso[1])}:${iso[2]}` : "";
+};
 const flag = (v) => (String(v ?? "").trim().toUpperCase() === "X" ? "X" : "OFF");
 
 async function script(base, params, f = fetch) {
@@ -100,9 +108,10 @@ export function makeHandler({ createClient: cc = createClient, fetchImpl = fetch
     const afterRows = scheduleRows(await script2(sheet, { action: "getAll" }));
     const afterRow = afterRows && findRow(afterRows, employee);
     if (!afterRow || !same(afterRow.row, want)) {
+      const seen = afterRow ? Object.entries(afterRow.row).filter(([k]) => ["start_time_est", "end_time_est", "monday", "sunday"].includes(norm(k))).map(([k, v]) => `${k}=${String(v).slice(0, 28)}`).join("; ") : "row missing";
       const restore = {}; for (const k of Object.keys(payload)) restore[k] = old[k] ?? "";
       await script2(sheet, { action: "updateRow", tab: "App_Schedules", idColumn: found.idKey, idValue: employee, payload: JSON.stringify(restore) }).catch(() => {});
-      return res.status(502).json({ error: "The sheet didn't save the change correctly, so it was put back. Nothing was changed." });
+      return res.status(502).json({ error: `The sheet didn't save the change correctly, so it was put back. Nothing was changed. Sheet returned: ${seen}. Expected: ${want.start}-${want.end}.` });
     }
     const { data: saved, error: se } = await db.rpc("magnemite_v2_schedule_save", { p_event: eventId, p_employee: employee, p_start: start, p_end: end, p_days: days, p_reason: reason });
     if (se) return res.status(200).json({ sheetUpdated: true, dbSaved: false, message: "The sheet was updated, but V2 couldn't save it yet. It will appear in V2 after the next roster sync. Please tell support." });
