@@ -68,7 +68,7 @@ export default function TimeOffReview({ops,profile,onChanged}){
    {shown.map(r=>{const bal=balanceOf(r);const low=isPending(r.status)&&bal!=null&&r.requested_days!=null&&Number(r.requested_days)>Number(bal);return <tr key={r.id}>
     <td><strong>{r.employee_name}</strong><br/><small>{r.lob}</small></td><td>{r.request_type}</td><td>{dates(r)}</td><td>{amount(r)}</td>
     <td>{bal==null?"—":<span className={low?"mgSecureError":""}>{Number(bal)} days{low?" · not enough":""}</span>}</td>
-    <td>{r.reason||"—"}{r.manager_notes?<><br/><small>{r.manager_notes}</small></>:null}</td><td>{r.status}</td>
+    <td>{r.reason||"—"}{r.manager_notes&&String(r.manager_notes).trim()!==String(r.reason||"").trim()?<><br/><small>{r.manager_notes}</small></>:null}</td><td>{r.status}</td>
     <td>{decisionCell(r)}</td></tr>;})}
   </tbody></table></div>}
   <p className="helperText">Approving takes the days off the employee's balance, the same as V1. Cancelling an approval made in V2 gives them back.</p>
