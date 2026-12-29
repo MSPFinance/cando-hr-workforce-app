@@ -1,9 +1,9 @@
 import test from "node:test";import assert from "node:assert/strict";import {makeHandler} from "./v2-schedule-save.js";
-process.env.SUPABASE_URL="http://x";process.env.SUPABASE_ANON_KEY="k";process.env.GOOGLE_SCRIPT_URL="http://sheet";
+process.env.SUPABASE_URL="http://x";process.env.SUPABASE_ANON_KEY="k";process.env.GOOGLE_SCRIPT_URL="http://sheet";process.env.SCHEDULE_SYNC_SECRET="s3";
 const DAYS={monday:true,tuesday:true,wednesday:true,thursday:true,friday:true,saturday:false,sunday:false};
 function sheetWorld(rows,{ignoreWrites=false}={}){const calls=[];const f=async(u)=>{const q=new URL(u).searchParams;calls.push(q.get("action"));
  if(q.get("action")==="getAll")return {ok:true,status:200,text:async()=>JSON.stringify({success:true,data:{schedules:JSON.parse(JSON.stringify(rows))}})};
- if(q.get("action")==="updateRow"){const p=JSON.parse(q.get("payload"));if(!ignoreWrites){const r=rows.find(x=>String(x.employee_id)===q.get("idValue"));Object.assign(r,p);}return {ok:true,status:200,text:async()=>JSON.stringify({success:true})};}};return {f,calls};}
+ if(q.get("action")==="updateSchedule"){const p={};for(const k of ["start_time_est","end_time_est","monday","tuesday","wednesday","thursday","friday","saturday","sunday"])p[k]=q.get(k);if(!ignoreWrites){const r=rows.find(x=>String(x.employee_id)===q.get("employee_id"));for(const k in p){const rk=Object.keys(r).find(x=>x.toLowerCase()===k)||k;r[rk]=p[k];}}return {ok:true,status:200,text:async()=>JSON.stringify({success:true,updated:true})};}};return {f,calls};}
 function db({prepOk=true,saveOk=true}={}){return ()=>({auth:{getUser:async()=>({data:{user:{id:"u"}}})},rpc:async(n)=>{
  if(n==="magnemite_v2_schedule_prepare")return prepOk?{data:{start:"09:00",end:"18:00",days:DAYS}}:{error:{message:"Schedule access required",code:"42501"}};
  return saveOk?{data:{ok:1}}:{error:{message:"boom"}};}});}
@@ -13,7 +13,7 @@ const base=()=>[{employee_id:"7",start_time_est:"10:00",end_time_est:"20:00",mon
 test("writes sheet then db",async()=>{const rows=base();const w=sheetWorld(rows);const r=res();await makeHandler({createClient:db(),fetchImpl:w.f})(req(),r);assert.equal(r.code,200);assert.equal(r.body.dbSaved,true);assert.equal(rows[0].start_time_est,"9:00");assert.equal(rows[0].Tuesday,"X");assert.equal(rows[0].tuesday,undefined);});
 test("not authorized: sheet untouched",async()=>{const w=sheetWorld(base());const r=res();await makeHandler({createClient:db({prepOk:false}),fetchImpl:w.f})(req(),r);assert.equal(r.code,403);assert.deepEqual(w.calls,[]);});
 test("sheet ignores write: restored and refused",async()=>{const w=sheetWorld(base(),{ignoreWrites:true});const r=res();await makeHandler({createClient:db(),fetchImpl:w.f})(req(),r);assert.equal(r.code,502);assert.match(r.body.error,/put back/);});
-test("unknown employee row: nothing written",async()=>{const w=sheetWorld(base());const r=res();await makeHandler({createClient:db(),fetchImpl:w.f})(req({employee:"999"}),r);assert.equal(r.code,409);assert.ok(!w.calls.includes("updateRow"));});
+test("unknown employee row: nothing written",async()=>{const w=sheetWorld(base());const r=res();await makeHandler({createClient:db(),fetchImpl:w.f})(req({employee:"999"}),r);assert.equal(r.code,409);assert.ok(!w.calls.includes("updateSchedule"));});
 test("db failure after sheet success is reported honestly",async()=>{const w=sheetWorld(base());const r=res();await makeHandler({createClient:db({saveOk:false}),fetchImpl:w.f})(req(),r);assert.equal(r.body.sheetUpdated,true);assert.equal(r.body.dbSaved,false);});
 test("requires sign-in",async()=>{const r=res();await makeHandler({createClient:db(),fetchImpl:async()=>{}})({method:"POST",headers:{},body:{}},r);assert.equal(r.code,401);});
 test("check mode reports a readable reason on failure",async()=>{const r=res();await makeHandler({createClient:db(),fetchImpl:async()=>({ok:false,status:500,text:async()=>""})})({method:"POST",headers:{authorization:"Bearer t"},body:{check:true}},r);assert.equal(r.body.ok,false);assert.match(r.body.reason,/status 500/);});
@@ -29,7 +29,7 @@ test("accepts time cells the sheet returns as dates in its own time zone (UTC-8)
  const iso=(t)=>{const [h,m]=t.split(":").map(Number);const mins=h*60+m+480;const d=Math.floor(mins/1440);return `1899-12-${30+d}T${String(Math.floor((mins%1440)/60)).padStart(2,"0")}:${String(mins%60).padStart(2,"0")}:00.000Z`;};
  const f=async(u)=>{const q=new URL(u).searchParams;const a=q.get("action");let body;
   if(a==="getAll")body={success:true,data:{App_Schedules:[{...row,start_time_est:iso(row.start_time_est),end_time_est:iso(row.end_time_est)}]}};
-  else if(a==="updateRow"){Object.assign(row,JSON.parse(q.get("payload")));body={success:true};}
+  else if(a==="updateSchedule"){const p={};for(const k of ["start_time_est","end_time_est","monday","tuesday","wednesday","thursday","friday","saturday","sunday"])p[k]=q.get(k);for(const k in p){const rk=Object.keys(row).find(x=>x.toLowerCase()===k)||k;row[rk]=p[k];}body={success:true,updated:true};}
   return {ok:true,status:200,text:async()=>JSON.stringify(body)};};
  const mk=()=>({auth:{getUser:async()=>({data:{user:{id:"u"}}})},rpc:async(n)=>n==="magnemite_v2_schedule_prepare"?{data:{start:"09:00",end:"18:00",days:DAYS}}:n==="magnemite_v2_schedule_current"?{data:{start:"10:00",end:"20:00"}}:{data:{ok:1}}});
  const r=res();await makeHandler({createClient:()=>mk(),fetchImpl:f})(req(),r);assert.equal(r.code,200);assert.equal(r.body.dbSaved,true);assert.equal(row.start_time_est,"9:00");});

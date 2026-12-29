@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url"
 // are never written to shared or kiosk browser consoles. Development builds keep them.
 // Magnemite V2 production release (2026-12-18). Production builds serve the V2 workforce
 // app; the server only enables it when its release gate matches this release id.
-const V2_PRODUCTION_RELEASE = { VITE_APP_ENV: "production-operational", VITE_RELEASE_SHA: "d5b49ca78ed8fa3ca5ca381a408037a8613b4926" }
+const V2_PRODUCTION_RELEASE = { VITE_APP_ENV: "production-operational", VITE_RELEASE_SHA: "f30c6b3700845033b4d506c967dd27dbe07891da" }
 
 export default defineConfig(({ mode }) => {
   if (mode === "production") for (const [k, v] of Object.entries(V2_PRODUCTION_RELEASE)) process.env[k] ??= v

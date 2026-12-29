@@ -24,7 +24,7 @@ const hm = (v) => {
 const flag = (v) => (String(v ?? "").trim().toUpperCase() === "X" ? "X" : "OFF");
 
 async function script(base, params, f = fetch) {
-  const step = params.action === "updateRow" ? "writing the change" : "reading the sheet";
+  const step = params.action === "updateSchedule" ? "writing the change" : "reading the sheet";
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 24000);
   let r, text;
@@ -106,7 +106,6 @@ export function makeHandler({ createClient: cc = createClient, fetchImpl = fetch
     if (!before) return res.status(502).json({ error: "Couldn't read the schedule sheet. Nothing was changed." });
     const found = findRow(before, employee);
     if (!found) return res.status(409).json({ error: "This person has no row in the schedule sheet. Nothing was changed. " + describe(before, employee) });
-    const tabKey = before.sectionKey || "App_Schedules"; // the script addresses sections by their data key (like V1's "employees"), not by sheet name
     const old = { ...found.row };
     let shift = 0; // the sheet sends time cells as dates in its own time zone; learn the offset from the unchanged start time
     try {
@@ -116,11 +115,12 @@ export function makeHandler({ createClient: cc = createClient, fetchImpl = fetch
       if (cm && oi !== null) shift = (((oi - (Number(cm[1]) * 60 + Number(cm[2]))) % 1440) + 1440) % 1440;
     } catch { /* keep 0 */ }
     const keyOf = (name) => Object.keys(old).find((k) => norm(k) === name);
-    const payload = { [keyOf("start_time_est") || "start_time_est"]: want.start, [keyOf("end_time_est") || "end_time_est"]: want.end };
-    for (const d of DAYS) payload[keyOf(d) || d] = want.days[d];
 
-    const w = await script2(sheet, { action: "updateRow", tab: tabKey, idColumn: found.idKey, idValue: employee, payload: JSON.stringify(payload) });
-    if (!w?.success) return res.status(502).json({ error: "The schedule sheet refused the change. Nothing was changed." });
+    const secret = process.env.SCHEDULE_SYNC_SECRET;
+    if (!secret) return res.status(500).json({ error: "Schedule write-back isn't configured on the server." });
+    const writeRow = (v) => script2(sheet, { action: "updateSchedule", token: secret, employee_id: found.row[found.idKey] ?? employee, ...v });
+    const w = await writeRow({ start_time_est: want.start, end_time_est: want.end, ...Object.fromEntries(DAYS.map((d) => [d, want.days[d]])) });
+    if (w?.updated !== true) return res.status(502).json({ error: w?.success === false ? `The schedule sheet refused the change: ${String(w.message || "").slice(0, 80)} Nothing was changed.` : "The schedule sheet's script hasn't been updated to accept schedule changes yet, so nothing was changed. Ask support to install the schedule update." });
     let afterRow = null;
     for (let i = 0; i < 4; i += 1) { // the sheet can serve an older copy for a moment; look again before giving up
       if (i > 0) await new Promise((r) => setTimeout(r, 2000));
@@ -130,9 +130,10 @@ export function makeHandler({ createClient: cc = createClient, fetchImpl = fetch
     }
     if (!afterRow || !same(afterRow.row, want, shift)) {
       const seen = afterRow ? Object.entries(afterRow.row).filter(([k]) => ["start_time_est", "end_time_est", "monday", "sunday"].includes(norm(k))).map(([k, v]) => `${k}=${String(v).slice(0, 28)}`).join("; ") : "row missing";
-      const restore = {}; for (const k of Object.keys(payload)) restore[k] = ["start_time_est", "end_time_est"].includes(norm(k)) && isoMin(old[k]) !== null ? hmShift(old[k], shift) : (old[k] ?? "");
-      await script2(sheet, { action: "updateRow", tab: tabKey, idColumn: found.idKey, idValue: employee, payload: JSON.stringify(restore) }).catch(() => {});
-      return res.status(502).json({ error: `The sheet didn't save the change correctly, so it was put back. Nothing was changed. Sheet returned: ${seen}. Expected: ${want.start}-${want.end} (sheet clock offset ${shift / 60}h). Sheet's reply to the write: ${JSON.stringify(w).slice(0, 160)}. Wrote to section "${tabKey}": ${JSON.stringify(payload).slice(0, 160)}.` });
+      const restore = { start_time_est: isoMin(old[keyOf("start_time_est")]) !== null ? hmShift(old[keyOf("start_time_est")], shift) : String(old[keyOf("start_time_est")] ?? ""), end_time_est: isoMin(old[keyOf("end_time_est")]) !== null ? hmShift(old[keyOf("end_time_est")], shift) : String(old[keyOf("end_time_est")] ?? "") };
+      for (const d of DAYS) restore[d] = String(old[keyOf(d)] ?? "");
+      await writeRow(restore).catch(() => {});
+      return res.status(502).json({ error: `The sheet didn't save the change correctly, so it was put back. Nothing was changed. Sheet returned: ${seen}. Expected: ${want.start}-${want.end} (sheet clock offset ${shift / 60}h). Sheet's reply to the write: ${JSON.stringify(w).slice(0, 120)}.` });
     }
     const { data: saved, error: se } = await db.rpc("magnemite_v2_schedule_save", { p_event: eventId, p_employee: employee, p_start: start, p_end: end, p_days: days, p_reason: reason });
     if (se) return res.status(200).json({ sheetUpdated: true, dbSaved: false, message: "The sheet was updated, but V2 couldn't save it yet. It will appear in V2 after the next roster sync. Please tell support." });
